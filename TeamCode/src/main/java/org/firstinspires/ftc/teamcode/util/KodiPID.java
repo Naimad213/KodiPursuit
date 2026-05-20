@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.util;
 
 import com.qualcomm.robotcore.util.Range;
 
@@ -20,7 +20,6 @@ public class KodiPID {
     double kI;           // câștigul integratorului (termenul I)
     double tol;          // toleranța pentru considerarea că am ajuns la țintă
     double brDist;       // distanța de frânare (folosită în scalarea erorii)
-    double cutOffLimit; // limită pentru rata de schimbare a erorii (folosită la onTarget)
 
     // -----------------------
     // Funcții utilitare
@@ -32,67 +31,43 @@ public class KodiPID {
     }
 
     // -----------------------
-    // Constructori
-    // -----------------------
+    /// Constructori
+    // ----------------------
 
-    // Constructor simplu (fără integral și toleranță)
+
     public KodiPID(double accel, double maxV, double brakeDist){
-        this(accel,maxV,brakeDist,0,0);
-    }
-
-    // Constructor cu accelerație, viteză max, distanță frânare și limită pe rata erorii
-    public KodiPID(double accel, double maxV, double brakeDist, double cutOff){
-        this(accel,maxV,brakeDist,0,0,cutOff);
-    }
-
-    // Constructor cu integral și toleranță (folosit pentru mai mult control fin)
-    public KodiPID(double accel, double maxV, double brakeDist, double integral, double tolerance){
-        this(accel,maxV,brakeDist,integral,tolerance,tolerance);
-    }
-
-    // Constructor complet
-    public KodiPID(double accel, double maxV, double brakeDist, double integral, double tolerance, double cutOff){
         kA = accel;
         kTan = Math.PI * 0.5 / brakeDist; // factor pentru atan, face ca funcția să ajungă la π/2 la brakeDist
         brDist = brakeDist;
         kV = maxV;
-        kI = integral;
-        tol = tolerance;
-        cutOffLimit = cutOff;
 
-        // inițializări
         accumulatedError = 0;
         startTime = lastTime = getTime(); // valori mari inițiale (pentru a evita false positives la început)
         errRate = lastError = 0;
     }
 
     // -----------------------
-    // Filtrare zgomot eroare
+    /// Filtrare zgomot eroare
     // -----------------------
 
     double filteredError = 0;      // eroarea filtrată (stocată între apeluri)
     double alpha = 0.8;            // coeficient pentru filtrarea exponențială (EMA)
 
     // Actualizează coeficienții controller-ului dinamic
-    public void updateCoef(double accel, double maxV, double brakeDist, double integral, double tolerance, double cutOff){
+    public void updateCoef(double accel, double maxV, double brakeDist){
         kA = accel;
         kTan = Math.PI * 0.5 / brakeDist;
         kV = maxV;
-        kI = integral;
-        tol = tolerance;
-        cutOffLimit = cutOff;
     }
 
-    // Varianta veche de calcul (fără integral și filtrare) – păstrată doar pentru test/comparație
-    public double getSpeed(double error){
+    public double getSpeed2(double error){
+        double filterError = filterError(error);
         double time = getTime();
 
-        // accelerație non-lineară în timp
         speed = kA * (time - startTime);
         speed = Range.clip(speed, 0, kV);
 
-        // scaling cu atan pentru eroare
-        return Range.clip(Math.atan(error * kTan) * speed, -kV, kV);
+        return Range.clip(Math.atan(filterError * kTan) * speed, -kV, kV);
     }
 
     // Aplica filtru exponențial pe eroare
@@ -109,13 +84,12 @@ public class KodiPID {
     // Funcția principală: getSpeed
     // -----------------------
 
-    public double getSpeed2(double rawError) {
-        // filtrăm eroarea pentru a reduce zgomotul senzorilor
+    public double getSpeed(double rawError) {
         double error = filterError(rawError);
         double time = getTime();
 
         // calcul integral doar în zona de frânare
-        if (Math.abs(lastSpeed) <= 0.1 && time - lastTime >= Config.readingTime) {
+        if (Math.abs(lastSpeed) <= 0.1 && time - lastTime >= KodiConfig.readingTime) {
             accumulatedError += error * (time - lastTime);
 
             errRate = (lastError - error) / (time - lastTime);
