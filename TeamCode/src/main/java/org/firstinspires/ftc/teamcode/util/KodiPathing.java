@@ -1,4 +1,5 @@
-package org.firstinspires.ftc.teamcode.util; // Adaptează pachetul
+package org.firstinspires.ftc.teamcode.util;
+
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.interfaces.KodiDrive;
@@ -7,21 +8,25 @@ import org.firstinspires.ftc.teamcode.interfaces.KodiPursuit;
 
 import java.util.ArrayList;
 
+
+/**
+ * Pure Pursuit path follower implementation.
+ */
 public class KodiPathing implements KodiPursuit {
 
-    public KodiLocalization loc;
-    public KodiDrive drive;
-    Telemetry telemetry;
+    private final KodiLocalization loc;
+    private final KodiDrive drive;
+    private final Telemetry telemetry;
 
-    Thread pursuitThread;
-    public ArrayList<Point> waypoints = new ArrayList<>();
-    public Point lastPoint, targetPoint;
+    private Thread pursuitThread;
+    private final ArrayList<Point> waypoints = new ArrayList<>();
+    private Point lastPoint, targetPoint;
 
+    private volatile boolean kill = false;
 
-    volatile boolean kill = false;
-
-    public double t_errX, t_errY, t_errTheta, t_dist;
-    public double t_outX, t_outY, t_outR;
+    // Volatile fields for thread-safe telemetry access
+    private volatile double t_errX, t_errY, t_errTheta, t_dist;
+    private volatile double t_outX, t_outY, t_outR;
 
     public KodiPathing(KodiDrive drive, Telemetry telemetry, KodiLocalization loc) {
         this.drive = drive;
@@ -29,20 +34,25 @@ public class KodiPathing implements KodiPursuit {
         this.loc = loc;
     }
 
-    public void goTo(double x, double y) {
+    @Override
+    public KodiPursuit goTo(double x, double y) {
         waypoints.add(new Point(x, y, Double.NaN));
+        return this;
     }
 
-    public void goTo(double x, double y, double theta) {
-        double angle = (int)(theta + 3600) % 360;
+    @Override
+    public KodiPursuit goTo(double x, double y, double theta) {
+        // Normalize theta to 0-360
+        double angle = (theta % 360 + 360) % 360;
         waypoints.add(new Point(x, y, angle));
+        return this;
     }
 
-    public static double minAbs(double x, double y) {
-        if (Math.min(Math.abs(x), Math.abs(y)) == Math.abs(x)) return x;
-        return y;
+    private double minAbs(double x, double y) {
+        return (Math.abs(x) < Math.abs(y)) ? x : y;
     }
-    public Point getBestPoint2(double m, double b, Point robot, Point target) {
+
+    private Point getFollowPoint(double m, double b, Point robot, Point target) {
         double xR = robot.x;
         double yR = robot.y;
 
@@ -54,7 +64,6 @@ public class KodiPathing implements KodiPursuit {
         double d = Math.hypot(xP - xR, yP - yR);
 
         double cosAngle = 1.0 / Math.sqrt(m2_1);
-
         double offset = cosAngle * (KodiConfig.targetT * d + KodiConfig.targetR)
                 * Math.signum(target.x - xP);
 
@@ -67,81 +76,77 @@ public class KodiPathing implements KodiPursuit {
         return target;
     }
 
-    public void execute() {
+    @Override
+    public KodiPursuit execute() {
+        if (pursuitThread != null && pursuitThread.isAlive()) return this;
+        
+        kill = false;
         pursuitThread = new Thread(() -> {
             lastPoint = loc.getLocAsPoint();
-            double targetTheta = lastPoint.theta;
+            double currentTargetTheta = lastPoint.theta;
 
-            KodiPID scH = new KodiPID(KodiConfig.hA, KodiConfig.hV, KodiConfig.hBr);
-            KodiPID scV = new KodiPID(KodiConfig.vA, KodiConfig.vV, KodiConfig.vBr);
-            KodiPID scR = new KodiPID(KodiConfig.rA, KodiConfig.rV, KodiConfig.rBr);
+            KodiPID pidH = new KodiPID(KodiConfig.hA, KodiConfig.hV, KodiConfig.hBr);
+            KodiPID pidV = new KodiPID(KodiConfig.vA, KodiConfig.vV, KodiConfig.vBr);
+            KodiPID pidR = new KodiPID(KodiConfig.rA, KodiConfig.rV, KodiConfig.rBr);
 
             for (int i = 0; !kill && i < waypoints.size(); i++) {
                 targetPoint = waypoints.get(i);
-
+                
                 double dX = targetPoint.x - lastPoint.x;
                 double dY = targetPoint.y - lastPoint.y;
-
-                if (dX == 0) dX = 1e-6;
+                if (Math.abs(dX) < 1e-6) dX = 1e-6; // Prevent div by zero
 
                 double m = dY / dX;
                 double b = lastPoint.y - m * lastPoint.x;
 
-                boolean check = false;
+                if (!Double.isNaN(targetPoint.theta)) currentTargetTheta = targetPoint.theta;
 
-                if (!Double.isNaN(targetPoint.theta)) targetTheta = targetPoint.theta;
-
-                while (!kill && !check) {
-                    // Update coeficienți live (dacă îi modifici din Dashboard)
-                    scH.updateCoef(KodiConfig.hA, KodiConfig.hV, KodiConfig.hBr);
-                    scV.updateCoef(KodiConfig.vA, KodiConfig.vV, KodiConfig.vBr);
-                    scR.updateCoef(KodiConfig.rA, KodiConfig.rV, KodiConfig.rBr);
+                boolean pointReached = false;
+                while (!kill && !pointReached && !Thread.currentThread().isInterrupted()) {
+                    // Update PIDs from config (Dashboard support)
+                    pidH.updateCoef(KodiConfig.hA, KodiConfig.hV, KodiConfig.hBr);
+                    pidV.updateCoef(KodiConfig.vA, KodiConfig.vV, KodiConfig.vBr);
+                    pidR.updateCoef(KodiConfig.rA, KodiConfig.rV, KodiConfig.rBr);
 
                     Point currentLoc = loc.getLocAsPoint();
-                    Point target = getBestPoint2(m, b, currentLoc, targetPoint);
+                    Point followTarget = getFollowPoint(m, b, currentLoc, targetPoint);
 
-                    double errorX = target.x - currentLoc.x;
-                    double errorY = target.y - currentLoc.y;
-                    double errorTheta = targetTheta - currentLoc.theta;
+                    double errorX = followTarget.x - currentLoc.x;
+                    double errorY = followTarget.y - currentLoc.y;
+                    double errorTheta = currentTargetTheta - currentLoc.theta;
 
+                    // Smallest angle rotation
                     errorTheta = minAbs(errorTheta, errorTheta - Math.signum(errorTheta) * 360.0);
 
-                    double distance = Math.hypot(errorX, errorY);
+                    double outX = pidH.getSpeed2(errorX);
+                    double outY = pidV.getSpeed2(errorY);
+                    double outR = -pidR.getSpeed2(errorTheta);
 
+                    drive.driveFieldCentric(outX, outY, outR, currentLoc.theta);
 
-                    double x = scH.getSpeed2(errorX);
-                    double y = scV.getSpeed2(errorY);
-                    double r = -scR.getSpeed2(errorTheta);
+                    double distToTarget = Math.hypot(targetPoint.x - currentLoc.x, targetPoint.y - currentLoc.y);
 
-                    drive.driveFieldCentric(x, y, r, currentLoc.theta);
+                    // Update telemetry debug values
+                    t_errX = errorX; t_errY = errorY; t_errTheta = errorTheta;
+                    t_dist = distToTarget;
+                    t_outX = outX; t_outY = outY; t_outR = outR;
 
-                    double deltaX = targetPoint.x - currentLoc.x;
-                    double deltaY = targetPoint.y - currentLoc.y;
-                    double deltaDist = Math.hypot(deltaX, deltaY);
-
-
-                    t_errX = errorX;
-                    t_errY = errorY;
-                    t_errTheta = errorTheta;
-                    t_dist = deltaDist;
-                    t_outX = x;
-                    t_outY = y;
-                    t_outR = r;
-
+                    // Condition to move to next waypoint
                     if (i == waypoints.size() - 1 || !Double.isNaN(targetPoint.theta)) {
-                        if (distance <= KodiConfig.toleranceXY) {
-                            check = true;
+                        // Last point or point with specific heading: requires precision
+                        if (distToTarget <= KodiConfig.toleranceXY && Math.abs(errorTheta) <= KodiConfig.toleranceR) {
+                            pointReached = true;
+                            pidH.resetSpeed(); pidV.resetSpeed(); pidR.resetSpeed();
                         }
-                        if (!Double.isNaN(targetPoint.theta) && Math.abs(errorTheta) > KodiConfig.toleranceR) {
-                            check = false;
-                        }
-                        if (check) {
-                            scH.resetSpeed();
-                            scV.resetSpeed();
-                            scR.resetSpeed();
-                        }
-                    } else if (deltaDist < KodiConfig.targetR) {
-                        check = true;
+                    } else if (distToTarget < KodiConfig.targetR) {
+                        // Intermediate point: just get close enough to transition
+                        pointReached = true;
+                    }
+
+                    try {
+                        Thread.sleep(10); // Loop frequency control
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
                     }
                 }
                 lastPoint = targetPoint;
@@ -149,33 +154,28 @@ public class KodiPathing implements KodiPursuit {
             drive.driveRobotCentric(0, 0, 0);
         });
 
-        pursuitThread.setPriority(Thread.MAX_PRIORITY - 1); // Opțional, ajută la stabilitate
+        pursuitThread.setPriority(Thread.MAX_PRIORITY);
         pursuitThread.start();
+        return this;
     }
 
+    @Override
     public void printTelemetry() {
-        telemetry.addData("Pursuit Status", finished() ? "FINISHED" : "RUNNING");
-        telemetry.addLine();
-        telemetry.addData("Error X | Y | T", "%.2f | %.2f | %.2f", t_errX, t_errY, t_errTheta);
-        telemetry.addData("Target Dist", "%.2f", t_dist);
-        telemetry.addData("Output X | Y | R", "%.2f | %.2f | %.2f", t_outX, t_outY, t_outR);
-        telemetry.update();
+        telemetry.addData("Pathing", finished() ? "FINISHED" : "RUNNING");
+        telemetry.addData("Dist to Target", "%.2f cm", t_dist);
+        telemetry.addData("Error X/Y/T", "%.2f / %.2f / %.2f", t_errX, t_errY, t_errTheta);
+        telemetry.addData("Power X/Y/R", "%.2f / %.2f / %.2f", t_outX, t_outY, t_outR);
     }
 
+    @Override
     public boolean finished() {
         return pursuitThread == null || !pursuitThread.isAlive();
     }
 
-    public void kill()  {
+    @Override
+    public void kill() {
         kill = true;
-        if (loc != null) {
-            loc.killThread();
-        }
-        if (pursuitThread != null && pursuitThread.isAlive()) {
-            pursuitThread.interrupt();
-        }
-        if (drive != null) {
-            drive.driveRobotCentric(0, 0, 0);
-        }
+        if (pursuitThread != null) pursuitThread.interrupt();
+        drive.driveRobotCentric(0, 0, 0);
     }
 }

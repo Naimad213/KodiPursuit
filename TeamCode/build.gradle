@@ -30,12 +30,12 @@ dependencies {
     // Astfel, librăria ta folosește clasele de la REV și FTC ca să se compileze, 
     // dar nu le descarcă peste proiectul utilizatorului (care le are deja).
 
-    compileOnly 'org.firstinspires.ftc:RobotCore:10.1.1'
-    compileOnly 'org.firstinspires.ftc:Hardware:10.1.1'
-    compileOnly 'org.firstinspires.ftc:FtcCommon:10.1.1'
+    compileOnly 'org.firstinspires.ftc:RobotCore:11.1.0'
+    compileOnly 'org.firstinspires.ftc:Hardware:11.1.0'
+    compileOnly 'org.firstinspires.ftc:FtcCommon:11.1.0'
 
     // Deoarece ai folosit @Config în KodiConfig, avem nevoie de Dashboard
-    compileOnly 'com.acmerobotics.dashboard:dashboard:0.4.16'
+    compileOnly 'com.acmerobotics.dashboard:dashboard:0.6.0'
 }
 
 // ==========================================
@@ -45,13 +45,12 @@ afterEvaluate {
     publishing {
         publications {
             release(MavenPublication) {
-                // Îi spunem Gradle-ului să publice varianta finală (release)
+
                 from components.release
 
-                // SCHIMBĂ ACESTE 3 LINII:
-                groupId = 'com.github.NumeleTauGitHub' // Ex: com.github.GavrilaFanel
-                artifactId = 'KodiPathing'             // Numele exact al repository-ului tău de pe GitHub
-                version = '1.0.0'                      // Versiunea actuală
+                groupId = 'com.github.Naimad213' // Ex: com.github.GavrilaFanel
+                artifactId = 'KodiPursuit'             // Numele exact al repository-ului tău de pe GitHub
+                version = '1.0.3'
             }
         }
     }
