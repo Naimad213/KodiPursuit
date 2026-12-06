@@ -1,68 +1,111 @@
 package org.firstinspires.ftc.teamcode.util;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.teamcode.hardware.CachedMotor;
+import org.firstinspires.ftc.teamcode.hardware.PowerBudgeter;
 import org.firstinspires.ftc.teamcode.interfaces.KodiDrive;
+import org.firstinspires.ftc.teamcode.math.PursuitMath;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Standard Mecanum Drivetrain implementation.
+ * Standard mecanum drivetrain with the convention x = strafe right, y = forward, r = rotation (positive = clockwise).
+ * Motor writes go through {@link CachedMotor}, so identical powers are not re-sent to the hub and battery droop is
+ * compensated by the {@link PowerBudgeter} (share one with {@code withBudgeter} before {@code init}). Motors are ordered
+ * FL, FR, BL, BR. {@code init} throws a {@link KodiConfigException} listing every missing motor; the overload with an
+ * error list appends them instead.
  */
 public class KodiMecanumDrive implements KodiDrive {
+    private CachedMotor frontLeft, frontRight, backLeft, backRight;
+    private CachedMotor[] motors = new CachedMotor[4];
+    private PowerBudgeter budgeter = new PowerBudgeter();
+    private final double[] mix = new double[4];
+    private final double[] rot = new double[2];
+    private long lastFlushNs = 0;
 
-    private DcMotor frontLeft, frontRight, backLeft, backRight;
-
-    /**
-     * Initializes the motors. This is called by the Builder.
-     */
-
-    @Override
-    public void init(HardwareMap hw,
-                     String fl,
-                     String fr,
-                     String bl,
-                     String br,
-                     boolean flRev,
-                     boolean frRev,
-                     boolean blRev,
-                     boolean brRev) {
-        frontLeft = hw.get(DcMotor.class, fl);
-        frontRight = hw.get(DcMotor.class, fr);
-        backLeft = hw.get(DcMotor.class, bl);
-        backRight = hw.get(DcMotor.class, br);
-
-        frontLeft.setDirection(flRev ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-        frontRight.setDirection(frRev ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-        backLeft.setDirection(blRev ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-        backRight.setDirection(brRev ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
-
-      
-        frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+    public KodiMecanumDrive withBudgeter(PowerBudgeter budgeter) {
+        if (budgeter != null) this.budgeter = budgeter;
+        return this;
     }
 
     @Override
-    public void driveRobotCentric(double x, double y, double r) {
-        double lF = y + x + r;
-        double lR = y - x + r;
-        double rF = y - x - r;
-        double rR = y + x - r;
+    public void init(HardwareMap hw, String fl, String fr, String bl, String br,
+                     boolean flRev, boolean frRev, boolean blRev, boolean brRev) {
+        List<String> errors = new ArrayList<>();
+        init(hw, fl, fr, bl, br, flRev, frRev, blRev, brRev, errors);
+        if (!errors.isEmpty()) throw new KodiConfigException(errors);
+    }
 
-        double denom = Math.max(1.0, Math.max(Math.abs(lF), Math.max(Math.abs(lR), Math.max(Math.abs(rF), Math.abs(rR)))));
+    public void init(HardwareMap hw, String fl, String fr, String bl, String br,
+                     boolean flRev, boolean frRev, boolean blRev, boolean brRev,
+                     List<String> errors) {
+        DcMotorEx mFL = KodiHardware.safeGet(hw, DcMotorEx.class, fl, "front-left motor", errors);
+        DcMotorEx mFR = KodiHardware.safeGet(hw, DcMotorEx.class, fr, "front-right motor", errors);
+        DcMotorEx mBL = KodiHardware.safeGet(hw, DcMotorEx.class, bl, "back-left motor", errors);
+        DcMotorEx mBR = KodiHardware.safeGet(hw, DcMotorEx.class, br, "back-right motor", errors);
+        if (mFL == null || mFR == null || mBL == null || mBR == null) return;
 
-        frontLeft.setPower(lF / denom);
-        backLeft.setPower(lR / denom);
-        frontRight.setPower(rF / denom);
-        backRight.setPower(rR / denom);
+        frontLeft = wrap(mFL, flRev);
+        frontRight = wrap(mFR, frRev);
+        backLeft = wrap(mBL, blRev);
+        backRight = wrap(mBR, brRev);
+        motors = new CachedMotor[]{frontLeft, frontRight, backLeft, backRight};
+    }
+
+    private CachedMotor wrap(DcMotorEx m, boolean reversed) {
+        CachedMotor c = new CachedMotor(m, PowerBudgeter.PriorityTier.DRIVETRAIN, budgeter);
+        c.configure(reversed ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD,
+                null, DcMotor.ZeroPowerBehavior.BRAKE);
+        return c;
+    }
+
+    public boolean isReady() {
+        return frontLeft != null;
     }
 
     @Override
-    public void driveFieldCentric(double x, double y, double r, double heading) {
-        double headingRad = Math.toRadians(-heading);
-        double rotX = x * Math.cos(headingRad) - y * Math.sin(headingRad);
-        double rotY = x * Math.sin(headingRad) + y * Math.cos(headingRad);
-        driveRobotCentric(rotX, rotY, r);
+    public synchronized void driveRobotCentric(double x, double y, double r) {
+        if (!isReady()) return;
+        PursuitMath.mecanumMix(PursuitMath.finiteOr(x, 0.0), PursuitMath.finiteOr(y, 0.0), PursuitMath.finiteOr(r, 0.0), mix);
+        frontLeft.setTargetPower(mix[0]);
+        backLeft.setTargetPower(mix[1]);
+        frontRight.setTargetPower(mix[2]);
+        backRight.setTargetPower(mix[3]);
+        flush();
+    }
+
+    @Override
+    public synchronized void driveFieldCentric(double x, double y, double r, double heading) {
+        PursuitMath.fieldToRobot(PursuitMath.finiteOr(x, 0.0), PursuitMath.finiteOr(y, 0.0), PursuitMath.finiteOr(heading, 0.0), rot);
+        driveRobotCentric(rot[0], rot[1], r);
+    }
+
+    @Override
+    public synchronized void stop() {
+        if (!isReady()) return;
+        frontLeft.setTargetPower(0);
+        backLeft.setTargetPower(0);
+        frontRight.setTargetPower(0);
+        backRight.setTargetPower(0);
+        flush();
+    }
+
+    private void flush() {
+        long now = System.nanoTime();
+        double dt = lastFlushNs == 0 ? 0.0 : (now - lastFlushNs) * 1e-9;
+        lastFlushNs = now;
+        frontLeft.flush(dt);
+        backLeft.flush(dt);
+        frontRight.flush(dt);
+        backRight.flush(dt);
+    }
+
+    public CachedMotor[] getMotors() {
+        return motors;
     }
 }

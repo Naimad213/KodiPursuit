@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" role="img" aria-label="Every Scheduler.tick runs four stages in a fixed order: the bulk-cache hook, readSensors on every subsystem, triggers then commands then default commands then compute, and finally the power-budget hook and writeActuators">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="719" height="439" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g font-family="system-ui, sans-serif" font-size="13" fill="#1e293b">
+    <text x="40" y="38" font-size="15" font-weight="600">One Scheduler.tick(dt), always in this order</text>
+
+    <g stroke="#475569" stroke-width="1.5" fill="#ffffff">
+      <rect x="40" y="62" width="440" height="66" rx="8"/>
+      <rect x="40" y="170" width="440" height="66" rx="8"/>
+      <rect x="40" y="278" width="440" height="66" rx="8"/>
+      <rect x="40" y="386" width="440" height="40" rx="8"/>
+    </g>
+
+    <g fill="#d97706">
+      <circle cx="70" cy="95" r="14"/>
+      <circle cx="70" cy="203" r="14"/>
+      <circle cx="70" cy="311" r="14"/>
+    </g>
+    <g fill="#ffffff" font-weight="700" text-anchor="middle">
+      <text x="70" y="100">1</text>
+      <text x="70" y="208">2</text>
+      <text x="70" y="316">3</text>
+    </g>
+
+    <text x="100" y="90" font-weight="600">Bulk-cache hook</text>
+    <text x="100" y="112" fill="#475569">setBulkCacheHook(...): refresh the hub reads once per tick</text>
+
+    <text x="100" y="198" font-weight="600">readSensors(dt)</text>
+    <text x="100" y="220" fill="#475569">every subsystem, in the order it was registered</text>
+
+    <text x="100" y="300" font-weight="600">Decide</text>
+    <text x="100" y="319" fill="#475569">poll triggers, run active commands,</text>
+    <text x="100" y="336" fill="#475569">fill idle subsystems with defaults, then compute(dt)</text>
+
+    <line x1="260" y1="128" x2="260" y2="168" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="272" y="153" fill="#64748b">fresh hub data</text>
+    <line x1="260" y1="236" x2="260" y2="276" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="272" y="261" fill="#64748b">sensor state is up to date</text>
+    <line x1="260" y1="344" x2="260" y2="384" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="272" y="369" fill="#64748b">motor targets are set</text>
+  </g>
+
+  <g font-family="system-ui, sans-serif" font-size="13" fill="#1e293b">
+    <circle cx="70" cy="406" r="14" fill="#d97706"/>
+    <text x="70" y="411" fill="#ffffff" font-weight="700" text-anchor="middle">4</text>
+    <text x="100" y="411"><tspan font-weight="600">Write</tspan><tspan fill="#475569">  power-budget hook, then writeActuators()</tspan></text>
+
+    <g fill="#475569">
+      <text x="510" y="96" font-weight="600" fill="#1e293b">Guarantees</text>
+      <text x="510" y="122">0 bytes allocated per tick</text>
+      <text x="510" y="146">fixed tables: 16 subsystems,</text>
+      <text x="510" y="164">32 active commands, 32 triggers</text>
+      <text x="510" y="194">A command that throws is</text>
+      <text x="510" y="212">cancelled; everything else</text>
+      <text x="510" y="230">keeps running</text>
+      <text x="510" y="260">A command scheduled inside</text>
+      <text x="510" y="278">another command starts at once</text>
+      <text x="510" y="296">and first runs on the next tick</text>
+      <text x="510" y="326">Scheduling a command cancels</text>
+      <text x="510" y="344">any running one that shares</text>
+      <text x="510" y="362">a subsystem with it</text>
+    </g>
+  </g>
+</svg>

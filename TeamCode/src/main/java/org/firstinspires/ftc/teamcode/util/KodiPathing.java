@@ -1,32 +1,46 @@
 package org.firstinspires.ftc.teamcode.util;
 
-
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.command.Command;
 import org.firstinspires.ftc.teamcode.interfaces.KodiDrive;
 import org.firstinspires.ftc.teamcode.interfaces.KodiLocalization;
 import org.firstinspires.ftc.teamcode.interfaces.KodiPursuit;
+import org.firstinspires.ftc.teamcode.math.PursuitMath;
 
 import java.util.ArrayList;
-
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.List;
 
 /**
- * Pure Pursuit path follower implementation.
+ * Pure Pursuit path follower. The maths lives in {@link PursuitController}; this class queues waypoints and runs the
+ * controller on a background "KodiPursuit" thread at about 100 Hz. Units: millimetres and degrees. Waypoints with a
+ * non-finite x or y are skipped (counted in {@code getRejectedWaypoints}); the queue is always consumed by
+ * {@code execute} or {@code asCommand}, so a late call cannot leak into the next path, and only one path runs at a time.
+ * The thread waits for the first real pose before starting, re-reads {@link KodiConfig} every loop so Dashboard edits
+ * apply live, stops the motors if localization becomes unhealthy, and on any unexpected failure leaves the robot stopped
+ * and keeps the message in {@code getLastError}.
  */
 public class KodiPathing implements KodiPursuit {
+    private static final long LOCALIZATION_WAIT_MS = 2000;
+    private static final long LOOP_SLEEP_MS = 10;
 
     private final KodiLocalization loc;
     private final KodiDrive drive;
     private final Telemetry telemetry;
 
+    private final PursuitController controller = new PursuitController();
+    private final PursuitParams params = new PursuitParams();
+    private final Object lock = new Object();
+    private final List<Point> queue = new ArrayList<>();
+
     private Thread pursuitThread;
-    private final ArrayList<Point> waypoints = new ArrayList<>();
-    private Point lastPoint, targetPoint;
-
     private volatile boolean kill = false;
+    private final AtomicInteger rejectedWaypoints = new AtomicInteger();
+    private volatile String lastError = "";
 
-    // Volatile fields for thread-safe telemetry access
     private volatile double t_errX, t_errY, t_errTheta, t_dist;
     private volatile double t_outX, t_outY, t_outR;
+    private volatile int t_index = -1;
 
     public KodiPathing(KodiDrive drive, Telemetry telemetry, KodiLocalization loc) {
         this.drive = drive;
@@ -36,134 +50,135 @@ public class KodiPathing implements KodiPursuit {
 
     @Override
     public KodiPursuit goTo(double x, double y) {
-        waypoints.add(new Point(x, y, Double.NaN));
-        return this;
+        return add(new Point(x, y, Double.NaN));
     }
 
     @Override
     public KodiPursuit goTo(double x, double y, double theta) {
-        // Normalize theta to 0-360
-        double angle = (theta % 360 + 360) % 360;
-        waypoints.add(new Point(x, y, angle));
+        return add(new Point(x, y, PursuitMath.finiteOr(theta, Double.NaN)));
+    }
+
+    private KodiPursuit add(Point p) {
+        if (!p.hasFinitePosition()) {
+            rejectedWaypoints.incrementAndGet();
+            return this;
+        }
+        synchronized (lock) {
+            queue.add(p);
+        }
         return this;
     }
 
-    private double minAbs(double x, double y) {
-        return (Math.abs(x) < Math.abs(y)) ? x : y;
+    public int getRejectedWaypoints() {
+        return rejectedWaypoints.get();
     }
 
-    private Point getFollowPoint(double m, double b, Point robot, Point target) {
-        double xR = robot.x;
-        double yR = robot.y;
+    public String getLastError() {
+        return lastError;
+    }
 
-        if (Math.hypot(target.x - xR, target.y - yR) < KodiConfig.targetR) return target;
-
-        double m2_1 = m * m + 1;
-        double xP = (xR + m * yR - m * b) / m2_1;
-        double yP = m * xP + b;
-        double d = Math.hypot(xP - xR, yP - yR);
-
-        double cosAngle = 1.0 / Math.sqrt(m2_1);
-        double offset = cosAngle * (KodiConfig.targetT * d + KodiConfig.targetR)
-                * Math.signum(target.x - xP);
-
-        if (Math.abs(target.x - xP) > Math.abs(offset)) {
-            double xT = xP + offset;
-            double yT = m * xT + b;
-            return new Point(xT, yT);
+    List<Point> takeQueue() {
+        synchronized (lock) {
+            List<Point> copy = new ArrayList<>(queue);
+            queue.clear();
+            return copy;
         }
-
-        return target;
     }
 
     @Override
     public KodiPursuit execute() {
+        List<Point> path = takeQueue();
         if (pursuitThread != null && pursuitThread.isAlive()) return this;
-        
+        startPath(path);
+        return this;
+    }
+
+    private void startPath(List<Point> path) {
         kill = false;
-        pursuitThread = new Thread(() -> {
-            lastPoint = loc.getLocAsPoint();
-            double currentTargetTheta = lastPoint.theta;
-
-            KodiPID pidH = new KodiPID(KodiConfig.hA, KodiConfig.hV, KodiConfig.hBr);
-            KodiPID pidV = new KodiPID(KodiConfig.vA, KodiConfig.vV, KodiConfig.vBr);
-            KodiPID pidR = new KodiPID(KodiConfig.rA, KodiConfig.rV, KodiConfig.rBr);
-
-            for (int i = 0; !kill && i < waypoints.size(); i++) {
-                targetPoint = waypoints.get(i);
-                
-                double dX = targetPoint.x - lastPoint.x;
-                double dY = targetPoint.y - lastPoint.y;
-                if (Math.abs(dX) < 1e-6) dX = 1e-6; // Prevent div by zero
-
-                double m = dY / dX;
-                double b = lastPoint.y - m * lastPoint.x;
-
-                if (!Double.isNaN(targetPoint.theta)) currentTargetTheta = targetPoint.theta;
-
-                boolean pointReached = false;
-                while (!kill && !pointReached && !Thread.currentThread().isInterrupted()) {
-                    // Update PIDs from config (Dashboard support)
-                    pidH.updateCoef(KodiConfig.hA, KodiConfig.hV, KodiConfig.hBr);
-                    pidV.updateCoef(KodiConfig.vA, KodiConfig.vV, KodiConfig.vBr);
-                    pidR.updateCoef(KodiConfig.rA, KodiConfig.rV, KodiConfig.rBr);
-
-                    Point currentLoc = loc.getLocAsPoint();
-                    Point followTarget = getFollowPoint(m, b, currentLoc, targetPoint);
-
-                    double errorX = followTarget.x - currentLoc.x;
-                    double errorY = followTarget.y - currentLoc.y;
-                    double errorTheta = currentTargetTheta - currentLoc.theta;
-
-                    // Smallest angle rotation
-                    errorTheta = minAbs(errorTheta, errorTheta - Math.signum(errorTheta) * 360.0);
-
-                    double outX = pidH.getSpeed2(errorX);
-                    double outY = pidV.getSpeed2(errorY);
-                    double outR = -pidR.getSpeed2(errorTheta);
-
-                    drive.driveFieldCentric(outX, outY, outR, currentLoc.theta);
-
-                    double distToTarget = Math.hypot(targetPoint.x - currentLoc.x, targetPoint.y - currentLoc.y);
-
-                    // Update telemetry debug values
-                    t_errX = errorX; t_errY = errorY; t_errTheta = errorTheta;
-                    t_dist = distToTarget;
-                    t_outX = outX; t_outY = outY; t_outR = outR;
-
-                    // Condition to move to next waypoint
-                    if (i == waypoints.size() - 1 || !Double.isNaN(targetPoint.theta)) {
-                        // Last point or point with specific heading: requires precision
-                        if (distToTarget <= KodiConfig.toleranceXY && Math.abs(errorTheta) <= KodiConfig.toleranceR) {
-                            pointReached = true;
-                            pidH.resetSpeed(); pidV.resetSpeed(); pidR.resetSpeed();
-                        }
-                    } else if (distToTarget < KodiConfig.targetR) {
-                        // Intermediate point: just get close enough to transition
-                        pointReached = true;
-                    }
-
-                    try {
-                        Thread.sleep(10); // Loop frequency control
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
-                }
-                lastPoint = targetPoint;
-            }
-            drive.driveRobotCentric(0, 0, 0);
-        });
-
+        t_index = -1;
+        lastError = "";
+        controller.reset();
+        pursuitThread = new Thread(() -> runPath(path), "KodiPursuit");
         pursuitThread.setPriority(Thread.MAX_PRIORITY);
         pursuitThread.start();
-        return this;
+    }
+
+    @Override
+    public Command asCommand() {
+        final List<Point> path = takeQueue();
+        return new Command() {
+            @Override
+            public void start() {
+                if (!finished()) kill();
+                startPath(path);
+            }
+
+            @Override
+            public boolean run(double dt) {
+                return finished();
+            }
+
+            @Override
+            public void cancel() {
+                kill();
+            }
+        };
+    }
+
+    @Override
+    public int waypointIndex() {
+        return t_index;
+    }
+
+    private void runPath(List<Point> path) {
+        try {
+            long deadline = System.currentTimeMillis() + LOCALIZATION_WAIT_MS;
+            while (!kill && !loc.isReady() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(5);
+            }
+            if (kill) return;
+
+            KodiConfig.fill(params);
+            controller.start(path, loc.isReady() ? loc.getLocAsPoint() : null, params);
+
+            while (!kill && controller.isRunning()) {
+                if (!loc.isHealthy()) {
+                    controller.abort(PursuitController.Status.LOCALIZATION_LOST);
+                    break;
+                }
+                KodiConfig.fill(params);
+                PursuitController.Output o = controller.update(loc.getLocAsPoint(), params);
+                if (kill) break;
+                drive.driveFieldCentric(o.x, o.y, o.r, o.heading);
+
+                t_errX = o.errX; t_errY = o.errY; t_errTheta = o.errTheta; t_dist = o.dist;
+                t_outX = o.x; t_outY = o.y; t_outR = o.r; t_index = o.index;
+
+                Thread.sleep(LOOP_SLEEP_MS);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
+            controller.abort(PursuitController.Status.KILLED);
+        } finally {
+            if (kill) controller.abort(PursuitController.Status.KILLED);
+            drive.stop();
+        }
     }
 
     @Override
     public void printTelemetry() {
-        telemetry.addData("Pathing", finished() ? "FINISHED" : "RUNNING");
-        telemetry.addData("Dist to Target", "%.2f cm", t_dist);
-        telemetry.addData("Error X/Y/T", "%.2f / %.2f / %.2f", t_errX, t_errY, t_errTheta);
+        telemetry.addData("Pathing", controller.status());
+        if (controller.status() == PursuitController.Status.NOT_TUNED) {
+            telemetry.addData("NOT TUNED", "set " + controller.notTunedReason()
+                    + " above 0 in FTC Dashboard (KodiConfig) or run the tuner");
+        }
+        if (!lastError.isEmpty()) telemetry.addData("Path error", lastError);
+        if (rejectedWaypoints.get() > 0) telemetry.addData("Ignored waypoints (NaN)", rejectedWaypoints.get());
+        telemetry.addData("Waypoint", t_index);
+        telemetry.addData("Dist to Target", "%.1f mm", t_dist);
+        telemetry.addData("Error X/Y/T", "%.1f / %.1f / %.1f", t_errX, t_errY, t_errTheta);
         telemetry.addData("Power X/Y/R", "%.2f / %.2f / %.2f", t_outX, t_outY, t_outR);
     }
 
@@ -173,9 +188,29 @@ public class KodiPathing implements KodiPursuit {
     }
 
     @Override
+    public PursuitController.Status status() {
+        return controller.status();
+    }
+
+    @Override
     public void kill() {
         kill = true;
-        if (pursuitThread != null) pursuitThread.interrupt();
-        drive.driveRobotCentric(0, 0, 0);
+        controller.abort(PursuitController.Status.KILLED);
+        Thread t = pursuitThread;
+        if (t != null) {
+            t.interrupt();
+            try {
+                t.join(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        drive.stop();
+    }
+
+    @Override
+    public void shutdown() {
+        kill();
+        loc.killLocalizationThread();
     }
 }

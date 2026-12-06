@@ -3,10 +3,11 @@ package org.firstinspires.ftc.teamcode.interfaces;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 /**
- * Interface for robot drivetrain movement.
+ * Drivetrain contract. Powers are in [-1, 1] with x = strafe right, y = forward, r = rotation (positive =
+ * clockwise). {@code driveRobotCentric} moves relative to the robot's own front, {@code driveFieldCentric} relative to
+ * the field for a given heading in degrees, and {@code stop} sets every motor to zero power.
  */
 public interface KodiDrive {
-
     void init(
             HardwareMap hw,
             String fl,
@@ -18,20 +19,11 @@ public interface KodiDrive {
             boolean blRev,
             boolean brRev
     );
-    /**
-     * Drives the robot relative to its own front.
-     * @param x Strafe power (-1 to 1)
-     * @param y Forward power (-1 to 1)
-     * @param r Rotation power (-1 to 1)
-     */
     void driveRobotCentric(double x, double y, double r);
 
-    /**
-     * Drives the robot relative to the field.
-     * @param x Strafe power (-1 to 1)
-     * @param y Forward power (-1 to 1)
-     * @param r Rotation power (-1 to 1)
-     * @param heading Current robot heading in degrees
-     */
     void driveFieldCentric(double x, double y, double r, double heading);
+
+    default void stop() {
+        driveRobotCentric(0, 0, 0);
+    }
 }

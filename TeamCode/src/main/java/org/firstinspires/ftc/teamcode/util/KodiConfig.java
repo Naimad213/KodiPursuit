@@ -1,28 +1,38 @@
-package org.firstinspires.ftc.teamcode.util; // Pachetul librăriei tale
+package org.firstinspires.ftc.teamcode.util;
 
 import com.acmerobotics.dashboard.config.Config;
 
+/**
+ * Live-tunable constants shown in FTC Dashboard. Units: millimetres, degrees, seconds. {@code TICKS_PER_MM} is the
+ * two-wheel encoder scale and, like every value here, starts at 0 until the team sets it (goBILDA 4-bar pod 19.894,
+ * swingarm pod 13.263; 2000 ticks per revolution with a 32 mm wheel is 2000 / (pi * 32)). {@code targetR} / {@code targetT} are the lookahead (keep targetT above 1.5); {@code hV hA hBr},
+ * {@code vV vA vBr}, {@code rV rA rBr} are max power, acceleration per second and brake distance (mm, degrees for
+ * rotation); {@code toleranceXY} (mm) and {@code toleranceR} (degrees) decide when a precision waypoint is reached;
+ * {@code timeoutSec} aborts a waypoint that takes too long (0 = never); {@code velocityFilter}, {@code glideDecelFwd}
+ * and {@code glideDecelStrafe} (mm/s^2) drive the glide prediction. Defaults come from {@link PursuitParams} so the tests
+ * and the robot start from the same numbers, and {@code fill} copies the live values into a {@link PursuitParams}.
+ */
 @Config
 public class KodiConfig {
-    /// COEFICIENT TICK PER MM
-    public static double TICKS_TO_CM_GOBILDA = 0.005;
+    public static double TICKS_PER_MM = 0;
 
-    /// CONSTANTE PURSUIT
-    public static double targetR = 35;
-    public static double targetT = 1.5; // MEREU MAI MARE CA 1.5
+    private static final PursuitParams D = new PursuitParams();
 
-    /// COEFICIENȚI MOTION PROFILER
-    public static double hV = 0.7, hA = 1.0, hBr = 30.0;
-    public static double vV = 0.7, vA = 1.0, vBr = 30.0;
-    public static double rV = 0.3, rA = 0.5, rBr = 30.0;
+    public static double targetR = D.targetR;
+    public static double targetT = D.targetT;
 
-    /// TOLERANTE
-    public static double toleranceXY = 3.0;
-    public static double toleranceR = 3.0;
+    public static double hV = D.hV, hA = D.hA, hBr = D.hBr;
+    public static double vV = D.vV, vA = D.vA, vBr = D.vBr;
+    public static double rV = D.rV, rA = D.rA, rBr = D.rBr;
 
+    public static double toleranceXY = D.toleranceXY;
+    public static double toleranceR = D.toleranceR;
 
-    public static double readingTime = 0.0001;
+    public static double timeoutSec = D.timeoutSec;
 
+    public static double velocityFilter = D.velocityFilter;
+    public static double glideDecelFwd = D.glideDecelFwd;
+    public static double glideDecelStrafe = D.glideDecelStrafe;
 
     public static void setPursuitConstants(double new_hV, double new_hA, double new_hBr,
                                            double new_vV, double new_vA, double new_vBr,
@@ -40,5 +50,17 @@ public class KodiConfig {
         toleranceR = new_toleranceR;
         targetR = new_targetR;
         targetT = new_targetT;
+    }
+
+    public static PursuitParams fill(PursuitParams out) {
+        out.targetR = targetR; out.targetT = targetT;
+        out.hV = hV; out.hA = hA; out.hBr = hBr;
+        out.vV = vV; out.vA = vA; out.vBr = vBr;
+        out.rV = rV; out.rA = rA; out.rBr = rBr;
+        out.toleranceXY = toleranceXY; out.toleranceR = toleranceR;
+        out.timeoutSec = timeoutSec;
+        out.velocityFilter = velocityFilter;
+        out.glideDecelFwd = glideDecelFwd; out.glideDecelStrafe = glideDecelStrafe;
+        return out;
     }
 }

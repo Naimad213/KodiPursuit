@@ -1,131 +1,65 @@
 package org.firstinspires.ftc.teamcode.util;
 
-import com.qualcomm.robotcore.util.Range;
+import org.firstinspires.ftc.teamcode.math.MathUtil;
+import org.firstinspires.ftc.teamcode.math.PursuitMath;
 
+import java.util.function.DoubleSupplier;
+
+/**
+ * One-axis motion profiler used by the pursuit: an acceleration ramp times an arctan braking curve, with
+ * {@code speed = clamp(accel * secondsSinceStart, 0, maxV)} and
+ * {@code out = clamp(atan(filteredError * (pi/2 / brakeDist)) * speed, -maxV, maxV)}. Far from the target the output
+ * is the (ramping) max speed; inside {@code brakeDist} it falls off smoothly to zero. Error and {@code brakeDist} share
+ * a unit (mm for X/Y, degrees for rotation). The error goes through an EMA filter, every input is sanitised (the brake
+ * distance and acceleration have minimums, non-finite errors count as 0) so a bad Dashboard value such as
+ * {@code brakeDist = 0} can never produce NaN, and {@code reset} restarts the ramp and the filter. The clock is
+ * injectable for tests.
+ */
 public class KodiPID {
+    public static final double MIN_BRAKE_DIST = 1e-3;
+    public static final double MIN_ACCEL = 1e-3;
 
-    // -----------------------
-    // Variabile interne
-    // -----------------------
-    double lastSpeed = 2e9,       // ultima viteza calculată de controller
-            speed = 0;              // viteza curentă calculată de controller
-    double lastTime, startTime;    // timpi pentru calcularea diferențelor de timp
-    public double accumulatedError;       // termen integrator (suma erorilor în timp)
-    public double lastError, errRate = 0;     // ultima eroare și rata de schimbare a erorii
+    private final DoubleSupplier clock;
 
-    // Coeficienți și parametri de configurare
-    double kA;           // accelerația maximă admisă (control asupra creșterii vitezei)
-    double kTan;         // factor de scalare pentru funcția atan(error * kTan)
-    double kV;           // viteza maximă
-    double kI;           // câștigul integratorului (termenul I)
-    double tol;          // toleranța pentru considerarea că am ajuns la țintă
-    double brDist;       // distanța de frânare (folosită în scalarea erorii)
+    private double kA;
+    private double kV;
+    private double kTan;
 
-    // -----------------------
-    // Funcții utilitare
-    // -----------------------
+    private double startTime;
+    private double filteredError = 0;
+    private final double alpha = 0.8;
 
-    // Returnează timpul curent în secunde
-    public double getTime(){
-        return (double)System.currentTimeMillis() * 0.001;
+    public static double systemSeconds() {
+        return System.nanoTime() * 1e-9;
     }
 
-    // -----------------------
-    /// Constructori
-    // ----------------------
-
-
-    public KodiPID(double accel, double maxV, double brakeDist){
-        kA = accel;
-        kTan = Math.PI * 0.5 / brakeDist; // factor pentru atan, face ca funcția să ajungă la π/2 la brakeDist
-        brDist = brakeDist;
-        kV = maxV;
-
-        accumulatedError = 0;
-        startTime = lastTime = getTime(); // valori mari inițiale (pentru a evita false positives la început)
-        errRate = lastError = 0;
+    public KodiPID(double accel, double maxV, double brakeDist) {
+        this(accel, maxV, brakeDist, KodiPID::systemSeconds);
     }
 
-    // -----------------------
-    /// Filtrare zgomot eroare
-    // -----------------------
-
-    double filteredError = 0;      // eroarea filtrată (stocată între apeluri)
-    double alpha = 0.8;            // coeficient pentru filtrarea exponențială (EMA)
-
-    // Actualizează coeficienții controller-ului dinamic
-    public void updateCoef(double accel, double maxV, double brakeDist){
-        kA = accel;
-        kTan = Math.PI * 0.5 / brakeDist;
-        kV = maxV;
+    public KodiPID(double accel, double maxV, double brakeDist, DoubleSupplier clock) {
+        this.clock = clock;
+        updateCoef(accel, maxV, brakeDist);
+        startTime = clock.getAsDouble();
     }
 
-    public double getSpeed2(double error){
-        double filterError = filterError(error);
-        double time = getTime();
-
-        speed = kA * (time - startTime);
-        speed = Range.clip(speed, 0, kV);
-
-        return Range.clip(Math.atan(filterError * kTan) * speed, -kV, kV);
+    public void updateCoef(double accel, double maxV, double brakeDist) {
+        kA = Math.max(MIN_ACCEL, PursuitMath.finiteOr(accel, MIN_ACCEL));
+        kV = MathUtil.clamp(PursuitMath.finiteOr(maxV, 0.0), 0.0, 1.0);
+        double br = Math.max(MIN_BRAKE_DIST, PursuitMath.finiteOr(brakeDist, MIN_BRAKE_DIST));
+        kTan = Math.PI * 0.5 / br;
     }
 
-    // Aplica filtru exponențial pe eroare
-    private double filterError(double error) {
+    public double getSpeed2(double error) {
+        double e = PursuitMath.finiteOr(error, 0.0);
+        filteredError = alpha * e + (1 - alpha) * filteredError;
 
-        // exponential moving average (EMA) – netezește zgomotul
-        filteredError = alpha * error + (1 - alpha) * filteredError;
-        //low-pass filter
-
-        return filteredError;
+        double speed = MathUtil.clamp(kA * (clock.getAsDouble() - startTime), 0, kV);
+        return MathUtil.clamp(Math.atan(filteredError * kTan) * speed, -kV, kV);
     }
 
-    // -----------------------
-    // Funcția principală: getSpeed
-    // -----------------------
-
-    public double getSpeed(double rawError) {
-        double error = filterError(rawError);
-        double time = getTime();
-
-        // calcul integral doar în zona de frânare
-        if (Math.abs(lastSpeed) <= 0.1 && time - lastTime >= KodiConfig.readingTime) {
-            accumulatedError += error * (time - lastTime);
-
-            errRate = (lastError - error) / (time - lastTime);
-
-            lastTime = time;
-            lastError = error;
-        }
-
-        // reset integrator dacă eroarea e în toleranță
-        if (Math.abs(error) <= tol) accumulatedError = 0;
-
-        // creștere a vitezei cu accel + termen integral
-        speed = kA * (time - startTime);
-        speed = Range.clip(speed, 0, kV) * Math.atan(error * kTan) + kI * accumulatedError;
-
-        lastSpeed = Range.clip(speed, -kV, kV);
-
-        return lastSpeed * (onTarget() ? 0:1);
-    }
-
-    // -----------------------
-    // Alte funcții utile
-    // -----------------------
-
-    // Verifică dacă am ajuns la țintă (eroare mică și rata erorii mică)
-    public boolean onTarget() {
-        return Math.abs(lastError) <= tol;
-    }
-
-    // Resetează controller-ul la starea inițială
     public void resetSpeed() {
-        speed = 0;
-        lastTime = startTime = getTime();
-        accumulatedError = 0;
-        errRate = lastError = 2e9;
+        startTime = clock.getAsDouble();
+        filteredError = 0;
     }
-
-
 }
