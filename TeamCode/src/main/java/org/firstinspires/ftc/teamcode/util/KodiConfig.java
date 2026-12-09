@@ -8,7 +8,7 @@ import com.acmerobotics.dashboard.config.Config;
  * swingarm pod 13.263; 2000 ticks per revolution with a 32 mm wheel is 2000 / (pi * 32)). {@code targetR} / {@code targetT} are the lookahead (keep targetT above 1.5); {@code hV hA hBr},
  * {@code vV vA vBr}, {@code rV rA rBr} are max power, acceleration per second and brake distance (mm, degrees for
  * rotation); {@code toleranceXY} (mm) and {@code toleranceR} (degrees) decide when a precision waypoint is reached;
- * {@code timeoutSec} aborts a waypoint that takes too long (0 = never); {@code velocityFilter}, {@code glideDecelFwd}
+ * {@code timeoutSec} aborts a waypoint that takes too long (0 = never); {@code kalmanQ} / {@code kalmanR} (Kalman velocity filter: process and measurement noise, active only when both are above 0), {@code glideDecelFwd}
  * and {@code glideDecelStrafe} (mm/s^2) drive the glide prediction. Defaults come from {@link PursuitParams} so the tests
  * and the robot start from the same numbers, and {@code fill} copies the live values into a {@link PursuitParams}.
  */
@@ -30,7 +30,7 @@ public class KodiConfig {
 
     public static double timeoutSec = D.timeoutSec;
 
-    public static double velocityFilter = D.velocityFilter;
+    public static double kalmanQ = D.kalmanQ, kalmanR = D.kalmanR;
     public static double glideDecelFwd = D.glideDecelFwd;
     public static double glideDecelStrafe = D.glideDecelStrafe;
 
@@ -59,7 +59,7 @@ public class KodiConfig {
         out.rV = rV; out.rA = rA; out.rBr = rBr;
         out.toleranceXY = toleranceXY; out.toleranceR = toleranceR;
         out.timeoutSec = timeoutSec;
-        out.velocityFilter = velocityFilter;
+        out.kalmanQ = kalmanQ; out.kalmanR = kalmanR;
         out.glideDecelFwd = glideDecelFwd; out.glideDecelStrafe = glideDecelStrafe;
         return out;
     }

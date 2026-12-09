@@ -9,6 +9,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.interfaces.KodiLocalization;
+import org.firstinspires.ftc.teamcode.math.KF;
 import org.firstinspires.ftc.teamcode.math.MathUtil;
 import org.firstinspires.ftc.teamcode.math.MotionMath;
 import org.firstinspires.ftc.teamcode.math.OdometryMath;
@@ -27,7 +28,7 @@ import java.util.List;
  *       time step.</li>
  * </ul>
  * A daemon "KodiOdometry" thread (about 100 Hz, backing off once the sensor is declared dead) publishes one immutable
- * {@link MotionState} (pose, raw and low-pass filtered velocity, predicted stop point) through a volatile reference, so
+ * {@link MotionState} (pose, raw and Kalman-filtered velocity, predicted stop point) through a volatile reference, so
  * readers always see a consistent snapshot. It runs the pre-update hook first (the wrapper clears hub caches there),
  * publishes nothing while the sensor is still calibrating, and trips {@code isHealthy} after 25 consecutive failed
  * updates; {@code isReady} turns true with the first valid pose.
@@ -55,6 +56,8 @@ public class KodiLocalizationHardware implements KodiLocalization {
     private volatile MotionState motion = MotionState.still(new Point(0, 0, 0));
 
     private double filtVx = 0, filtVy = 0;
+    private final KF kalmanVx = new KF(0, 0, 0), kalmanVy = new KF(0, 0, 0);
+    private boolean kalmanSeeded;
     private long lastMotionNs = 0;
     private final PursuitParams motionParams = new PursuitParams();
     private final double[] conv = new double[2];
@@ -202,8 +205,21 @@ public class KodiLocalizationHardware implements KodiLocalization {
         omegaDeg = PursuitMath.finiteOr(omegaDeg, 0.0);
 
         KodiConfig.fill(motionParams);
-        filtVx = MotionMath.lowPass(filtVx, rawVx, motionParams.velocityFilter);
-        filtVy = MotionMath.lowPass(filtVy, rawVy, motionParams.velocityFilter);
+        if (motionParams.kalmanQ > 0 && motionParams.kalmanR > 0) {
+            if (!kalmanSeeded) {
+                kalmanVx.reset(rawVx);
+                kalmanVy.reset(rawVy);
+                kalmanSeeded = true;
+            }
+            kalmanVx.setNoise(motionParams.kalmanQ, motionParams.kalmanR);
+            kalmanVy.setNoise(motionParams.kalmanQ, motionParams.kalmanR);
+            filtVx = kalmanVx.update(rawVx);
+            filtVy = kalmanVy.update(rawVy);
+        } else {
+            kalmanSeeded = false;
+            filtVx = rawVx;
+            filtVy = rawVy;
+        }
         MotionMath.glide(pose.x, pose.y, pose.theta, filtVx, filtVy,
                 motionParams.glideDecelFwd, motionParams.glideDecelStrafe, glideOut);
 

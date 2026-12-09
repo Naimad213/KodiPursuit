@@ -2,16 +2,22 @@ package org.firstinspires.ftc.teamcode.wrapper;
 
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.command.Scheduler;
+import org.firstinspires.ftc.teamcode.command.Subsystem;
+import org.firstinspires.ftc.teamcode.hardware.CachedMotor;
 import org.firstinspires.ftc.teamcode.hardware.LynxHubManager;
 import org.firstinspires.ftc.teamcode.hardware.PowerBudgeter;
 import org.firstinspires.ftc.teamcode.hardware.TelemetryCompact;
 import org.firstinspires.ftc.teamcode.interfaces.KodiPursuit;
 import org.firstinspires.ftc.teamcode.util.GoBildaPinpointDriver;
 import org.firstinspires.ftc.teamcode.util.KodiBuilder;
+import org.firstinspires.ftc.teamcode.util.KodiConfig;
 import org.firstinspires.ftc.teamcode.util.KodiConfigException;
 import org.firstinspires.ftc.teamcode.util.KodiHardware;
 import org.firstinspires.ftc.teamcode.util.KodiIMU;
@@ -20,6 +26,7 @@ import org.firstinspires.ftc.teamcode.util.KodiMecanumDrive;
 import org.firstinspires.ftc.teamcode.util.MotionState;
 import org.firstinspires.ftc.teamcode.util.NullPursuit;
 import org.firstinspires.ftc.teamcode.util.Point;
+import org.firstinspires.ftc.teamcode.util.PursuitParams;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,11 +40,13 @@ import java.util.List;
  * {@code strict} makes {@code build} throw one {@link KodiConfigException} instead of returning a safe robot that lists
  * every problem on telemetry. It owns motor write caching and battery compensation, the hub bulk reads (MANUAL, cleared
  * by the odometry thread so your loop does not have to, restored to AUTO by {@code shutdown}), the odometry thread, the
- * command {@link Scheduler} ({@code update} ticks it) and the 10 Hz {@link TelemetryCompact} ({@code telemetry},
- * {@code flushTelemetry}). {@code add} registers beginner {@link StateSubsystem}s sorted by priority and their
- * wrong-name problems join {@code getProblems()} without making {@code isOk()} false. {@code follower}, {@code pose}, {@code motion}, {@code predictedPose} and {@code speed} never
+ * {@link Scheduler} of subsystems ({@code update} ticks it) and the 10 Hz {@link TelemetryCompact} ({@code telemetry},
+ * {@code flushTelemetry}). {@code add} registers {@link Subsystem}s (lower id runs first), {@code motor(name, tier)} makes a write-cached
+ * battery-budgeted motor for one (a wrong name joins {@code getProblems()} without making {@code isOk()} false),
+ * {@code initLoop()} prints the init screen at 10 Hz (pose, NOT TUNED, problems) and {@code near(x, y, r)} says whether
+ * the robot is about to stop within r mm of a point. {@code follower}, {@code pose}, {@code motion}, {@code predictedPose} and {@code speed} never
  * return null even when setup failed (they fall back to zeros), while {@code drive} and {@code localization} are null
- * then. {@code shutdown} cancels the scheduler, ticks it once so every subsystem writes its stopped state, stops the
+ * then. {@code shutdown} ticks the scheduler once so every subsystem writes its current state (set mechanisms to off first), stops the
  * path, the motors and the odometry thread, and hands hub caching back to the SDK.
  */
 public final class KodiRobot {
@@ -52,6 +61,7 @@ public final class KodiRobot {
     private final HardwareMap hardwareMap;
     private final List<String> problems;
     private final List<String> subsystemProblems = new ArrayList<>();
+    private final PursuitParams tuning = new PursuitParams();
 
     private KodiRobot(KodiPursuit follower, KodiMecanumDrive drive, KodiLocalizationHardware localization,
                       LynxHubManager hubManager, PowerBudgeter budgeter, Telemetry telemetry,
@@ -126,8 +136,37 @@ public final class KodiRobot {
         return subsystemProblems;
     }
 
-    public void add(StateSubsystem... subsystems) {
-        StateSubsystem.register(scheduler, subsystems);
+    public void add(Subsystem... subsystems) {
+        scheduler.registerSubsystems(subsystems);
+    }
+
+    public CachedMotor motor(String configurationName, PowerBudgeter.PriorityTier tier) {
+        return motor(configurationName, tier, false);
+    }
+
+    public CachedMotor motor(String configurationName, PowerBudgeter.PriorityTier tier, boolean reversed) {
+        DcMotorEx raw = KodiHardware.safeGet(hardwareMap, DcMotorEx.class, configurationName, "motor",
+                subsystemProblems);
+        CachedMotor m = new CachedMotor(raw, tier, budgeter);
+        m.configure(reversed ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD,
+                DcMotor.RunMode.RUN_WITHOUT_ENCODER, DcMotor.ZeroPowerBehavior.BRAKE);
+        return m;
+    }
+
+    public void initLoop() {
+        if (!compactTelemetry.beginTick()) return;
+        printTelemetry();
+        KodiConfig.fill(tuning);
+        if (!tuning.missing().isEmpty()) {
+            compactTelemetry.addData("NOT TUNED", "set " + tuning.missing() + " above 0 (Dashboard)");
+        }
+        for (String problem : getProblems()) compactTelemetry.addData("Problem", problem);
+        compactTelemetry.commitTick();
+    }
+
+    public boolean near(double xMm, double yMm, double radiusMm) {
+        Point stop = predictedPose();
+        return Math.hypot(stop.x - xMm, stop.y - yMm) < radiusMm;
     }
 
     public TelemetryCompact telemetry() {
@@ -156,7 +195,6 @@ public final class KodiRobot {
     }
 
     public void shutdown() {
-        scheduler.cancelAll();
         scheduler.tick(0);
         follower.shutdown();
         if (drive != null) drive.stop();

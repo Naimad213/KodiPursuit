@@ -3,7 +3,7 @@
 A pure-pursuit path follower for FTC robots, built to be easy to read and quick to tune. You describe your
 hardware once, run **one** tuner OpMode, and drive. It works with a mecanum drivetrain and either a
 **goBILDA Pinpoint** or **two dead wheels + the Control Hub IMU**. It also runs your mechanisms alongside the
-path (subsystems and one scheduler; plain `if`s for beginners, commands and triggers when you want them), so an autonomous is one readable file. Built on FTC SDK 12.
+path (subsystems, one scheduler, plain `switch` and `if` for the steps), so an autonomous is one readable file. Built on FTC SDK 12.
 
 > **Units everywhere: millimetres and degrees.** Heading is counter-clockwise positive, 0 to 360.
 > At heading 0: **+X is the robot's right, +Y is forward.** The robot starts an OpMode at (0, 0) facing 0.
@@ -17,9 +17,9 @@ Follow the steps in order. Each one ends with how to tell it worked.
 5. [Save your numbers](#step-5-save-your-numbers)
 6. [Drive your first path](#step-6-drive-your-first-path)
 7. [Try the sample auto](#step-7-try-the-sample-auto)
-8. [Write your first subsystem](#step-8-write-your-first-subsystem-states-only): states and priority
+8. [Write your first subsystem](#step-8-write-your-first-subsystem-states-and-priority)
 9. [Telemetry](#step-9-telemetry-at-10-hz)
-10. [Level 2: commands and triggers](#level-2-commands-requirements-and-triggers) · [Predicted stop point](#predicted-stop-point) · [Troubleshooting](#troubleshooting) · [Upgrading](#upgrading)
+10. [Predicted stop point and the Kalman filter](#predicted-stop-point) · [Troubleshooting](#troubleshooting) · [Upgrading](#upgrading)
 
 ---
 
@@ -106,39 +106,17 @@ KodiRobot robot = new KodiRobot.Builder(hardwareMap, telemetry)
 
 ## Step 4: Run the tuner
 
-The tuner is one OpMode with a menu. Copy the template that matches your robot into your TeamCode, delete
-`@Disabled`, put your names in, and run it.
-
-Pinpoint ([`PinpointTunerTemplate`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/templates/PinpointTunerTemplate.java)):
-
-```java
-@TeleOp(name = "Kodi Tuner (Pinpoint)", group = "Kodi")
-public class MyTuner extends KodiTuner {
-    @Override
-    protected KodiRobot.Builder setup(HardwareMap hardwareMap, Telemetry telemetry) {
-        return new KodiRobot.Builder(hardwareMap, telemetry)
-                .mecanum("frontLeft", "frontRight", "backLeft", "backRight")
-                .reverseMotors(false, false, false, false)
-                .pinpoint("pinpoint", -84, -168);
-    }
-}
-```
-
-Two wheels + IMU ([`TwoWheelTunerTemplate`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/templates/TwoWheelTunerTemplate.java)):
+The tuner is one OpMode with a menu, and the whole toolkit is one class, `KodiTuner`. Copy
+[`TunerTemplate`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/templates/TunerTemplate.java) into your
+TeamCode and delete `@Disabled`; it takes your robot from `MyRobot.describe(...)`, so the names you set in Step 3
+are used here too (`MyRobot` has one `switch` to choose Pinpoint or two wheels + IMU):
 
 ```java
-@TeleOp(name = "Kodi Tuner (2-wheel + IMU)", group = "Kodi")
-public class MyTuner extends KodiTuner {
+@TeleOp(name = "Kodi Tuner", group = "Kodi")
+public class TunerTemplate extends KodiTuner {
     @Override
     protected KodiRobot.Builder setup(HardwareMap hardwareMap, Telemetry telemetry) {
-        return new KodiRobot.Builder(hardwareMap, telemetry)
-                .mecanum("frontLeft", "frontRight", "backLeft", "backRight")
-                .reverseMotors(false, false, false, false)
-                .twoWheel("verticalEncoder", "horizontalEncoder",
-                        RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                        RevHubOrientationOnRobot.UsbFacingDirection.FORWARD)
-                .encoderDirections(false, false)
-                .podOffsets(0, -120);
+        return MyRobot.describe(hardwareMap, telemetry);
     }
 }
 ```
@@ -154,9 +132,10 @@ Controls: **D-pad up/down** chooses a test, **A** starts it, **BACK** returns to
 | 5. Heading | Watch it turn 90 degrees each way | `rV`, `rA`, `rBr` (brake distance in degrees) |
 | 6. Square + heading | Watch a 600 mm square ending turned 90 degrees | Lookahead `targetR`, `targetT`, then the tolerances |
 | 7. Glide calibration | Needs about 1.5 m free; it drives, cuts the power and measures the coast | `glideDecelFwd`, `glideDecelStrafe` (only if you use the [predicted stop point](#predicted-stop-point)) |
-| 8. Self-check | Robot still; no movement | Battery, odometry alive, motor write caching, follower, scheduler and rest-state sanity |
+| 8. Self-check | Robot still; no movement | Battery, odometry alive, motor write caching, follower, subsystem order and rest-state sanity |
+| 9. Kalman velocity | Push or drive the robot and watch raw against filtered speed | `kalmanQ`, `kalmanR` (see [the Kalman filter](#the-kalman-velocity-filter)) |
 
-Edit numbers **live** in FTC Dashboard under `KodiConfig` and run the same test again. After each run the tuner
+Every result is printed on the Driver Station telemetry, not in a log. Edit numbers **live** in FTC Dashboard under `KodiConfig` and run the same test again. After each run the tuner
 tells you what to change, for example "Overshot by 120 mm: raise vBr or lower vV".
 
 **Worked when:** test 8 shows every line passing.
@@ -191,7 +170,7 @@ KodiConfig.setTolerance(30, 3, 350, 1.5);   // toleranceXY (mm), toleranceR (deg
 | `targetT` | How much that lookahead grows with sideways error (keep it above 1.5) |
 | `toleranceXY` `toleranceR` | How close counts as arrived at a precision waypoint (mm, degrees) |
 | `timeoutSec` | A waypoint that takes longer than this stops the path (0 = never) |
-| `velocityFilter` `glideDecelFwd` `glideDecelStrafe` | Only for the [predicted stop point](#predicted-stop-point) |
+| `kalmanQ` `kalmanR` `glideDecelFwd` `glideDecelStrafe` | Only for the [predicted stop point](#predicted-stop-point) |
 
 ## Step 6: Drive your first path
 
@@ -222,55 +201,67 @@ last one, is a precision stop. The full explanation, with a picture of the looka
 ## Step 7: Try the sample auto
 
 Driving is only half of an autonomous. The follower runs on its own thread; your mechanisms (intake, lift, claw)
-run on your OpMode thread, one `update()` per loop. The repo has a complete working example, written with plain
-`if`s and nothing else, so you can watch it move before you write anything. Everything that is only setup lives in
-a separate class, so the OpMode shows just the steps:
+run on your OpMode thread, one `update()` per loop. The repo has a complete working example, written with a plain
+`switch`, so you can watch it move before you write anything. Everything that is only setup lives in a separate class,
+so the OpMode shows just the steps:
 
 | File (in `templates/`) | What it is |
 |---|---|
-| `MyRobotPinpoint` / `MyRobotTwoWheel` | **All the setup in one place**: your hardware names, motor directions and offsets (`describe`), the subsystems, init telemetry, the 10 Hz telemetry, `near()`, `shutdown()` |
+| `MyRobot` | **All the setup in one place**: one `switch` picks Pinpoint or two wheels + IMU, then your hardware names, motor directions and offsets (`describe`), the subsystems, init screen, 10 Hz telemetry, `near()`, `shutdown()` |
 | `SampleIntakeSubsystem` | A one-motor intake with three states: `OFF`, `IN`, `OUT` |
-| `PinpointAutoTemplate` / `TwoWheelAutoTemplate` | The auto: a `step` variable and one `if` per step |
-| `PinpointTunerTemplate` / `TwoWheelTunerTemplate` | The tuner, reusing the names from `MyRobot...` |
+| `AutoTemplate` | The auto: a `switch (step)`, one `case` per step (works for both robots) |
+| `TunerTemplate` | The tuner, reusing the names from `MyRobot` |
 
-Copy the `MyRobot` class for your robot, `SampleIntakeSubsystem` and the matching auto into your TeamCode, delete
-`@Disabled`, and edit `describe(...)` in `MyRobot...` (names, directions, offsets: Steps 2 and 3). The auto itself is
-this, and **it is the part you edit**:
+Copy `MyRobot`, `SampleIntakeSubsystem` and `AutoTemplate` into your TeamCode, delete `@Disabled`, set
+`LOCALIZATION` in `MyRobot` to `PINPOINT` or `TWO_WHEEL` and edit `describe(...)` (names, directions, offsets: Steps 2
+and 3). The auto itself is this, and **it is the part you edit**:
 
 ```java
-MyRobotPinpoint bot = new MyRobotPinpoint(hardwareMap, telemetry);   // all the setup
+MyRobot bot = new MyRobot(hardwareMap, telemetry);                  // all the setup
 ElapsedTime timer = new ElapsedTime();
 
 while (!isStarted() && !isStopRequested()) { bot.initLoop(); sleep(20); }   // shows problems while you wait
 
-int step = GO_TO_PICKUP;
-bot.follower.goTo(600, 600, 90).execute();                  // start driving; returns at once
+Step step = Step.GO_TO_PICKUP;
+bot.follower.goTo(600, 600, 90).execute();                          // start driving; returns at once
 
-while (opModeIsActive() && step != DONE) {
-    bot.update();                                           // run the robot, print at 10 Hz
+while (opModeIsActive() && step != Step.DONE) {
+    bot.update();                                                   // run the robot, print at 10 Hz
 
-    if (step == GO_TO_PICKUP) {
-        if (bot.near(600, 600, 150)) bot.intake.setState(SampleIntakeSubsystem.State.IN);   // still gliding in
-        if (bot.follower.finished()) { timer.reset(); step = WAIT_FOR_PIECE; }
-    } else if (step == WAIT_FOR_PIECE) {
-        if (timer.seconds() > 1.5) {
-            bot.intake.setState(SampleIntakeSubsystem.State.OFF);
-            bot.follower.goTo(0, 1200, 0).execute();
-            step = GO_TO_SCORE;
-        }
-    } else if (step == GO_TO_SCORE) {
-        if (bot.follower.finished()) { bot.intake.setState(SampleIntakeSubsystem.State.OUT); timer.reset(); step = RELEASE; }
-    } else if (step == RELEASE) {
-        if (timer.seconds() > 0.8) { bot.intake.setState(SampleIntakeSubsystem.State.OFF); step = DONE; }
+    switch (step) {
+        case GO_TO_PICKUP:
+            if (bot.near(600, 600, 150)) bot.intake.setState(SampleIntakeSubsystem.State.IN);   // still gliding in
+            if (bot.follower.finished()) { timer.reset(); step = Step.WAIT_FOR_PIECE; }
+            break;
+
+        case WAIT_FOR_PIECE:
+            if (timer.seconds() > 1.5) {
+                bot.intake.setState(SampleIntakeSubsystem.State.OFF);
+                bot.follower.goTo(0, 1200, 0).execute();
+                step = Step.GO_TO_SCORE;
+            }
+            break;
+
+        case GO_TO_SCORE:
+            if (bot.follower.finished()) { bot.intake.setState(SampleIntakeSubsystem.State.OUT); timer.reset(); step = Step.RELEASE; }
+            break;
+
+        case RELEASE:
+            if (timer.seconds() > 0.8) { bot.intake.setState(SampleIntakeSubsystem.State.OFF); step = Step.DONE; }
+            break;
+
+        case DONE:
+            break;
     }
     sleep(5);
 }
-bot.shutdown();
+bot.shutdown();                                                     // mechanisms off, then everything stops
 ```
 
-Each `if` reads "when this is true, do that and go to the next step". To change the auto, change the numbers or add
-a step (a new constant, a new `else if`). `bot.near(x, y, radius)` is true once the robot is *about to stop* near a
-point (it uses the [predicted stop point](#predicted-stop-point)), so a mechanism can start before the robot arrives.
+Each `case` is one step: it says what to do while the step lasts and changes `step` when it is done. To change the
+auto, change the numbers or add a step (a new name in the `Step` enum and a new `case`). `bot.near(x, y, radius)` is
+true once the robot is *about to stop* near a point (it uses the [predicted stop point](#predicted-stop-point)), so a
+mechanism can start before the robot arrives.
 
 What you should see: the robot drives to (600, 600) and turns to face 90 degrees; the intake starts while it is still
 gliding in; 1.5 s later the robot drives to (0, 1200), and the intake spits out for 0.8 s. **Until the pursuit values
@@ -279,27 +270,32 @@ are set above 0 it does not drive at all** and the Driver Station shows `NOT TUN
 
 **Worked when:** the intake starts before the robot has fully stopped at the pickup and is stopped again at the end.
 
-## Step 8: Write your first subsystem (states only)
+## Step 8: Write your first subsystem (states and priority)
 
-A subsystem owns one mechanism. You write **one enum of states** and **one `update()` method** with `if`s; there are
-no ids, commands or lifecycles to learn. This is the whole intake from the sample:
+A subsystem owns one mechanism. You write **one enum of states** and the ifs that turn a state into a power. This is
+the whole intake from the sample:
 
 ```java
-public final class SampleIntakeSubsystem extends StateSubsystem {
+public final class SampleIntakeSubsystem implements Subsystem {
+    public static final int SUBSYSTEM_ID = 0;       // the priority: 0 runs first, ids must all be different (0 to 15)
+
     public enum State { OFF, IN, OUT }
 
     private final CachedMotor motor;
     private State state = State.OFF;
+    private double lastDt = 0.01;
 
     public SampleIntakeSubsystem(KodiRobot robot) {
-        super(Priority.NORMAL, robot);          // how important is this mechanism? (see below)
-        motor = motor("intake");                // the name in your Robot Configuration
+        this(robot.motor("intake", PowerBudgeter.PriorityTier.AUXILIARY));   // the name in your Robot Configuration
     }
+
+    @Override public int subsystemId() { return SUBSYSTEM_ID; }
 
     public void setState(State newState) { state = newState; }
 
     @Override
-    protected void update() {                   // runs every loop
+    public void compute(double dtSeconds) {         // runs every loop: state -> power
+        if (dtSeconds > 0) lastDt = dtSeconds;
         if (state == State.IN) {
             motor.setTargetPower(1.0);
         } else if (state == State.OUT) {
@@ -308,13 +304,14 @@ public final class SampleIntakeSubsystem extends StateSubsystem {
             motor.setTargetPower(0);
         }
     }
+
+    @Override public void writeActuators() { motor.flush(lastDt); }       // sends it (skips repeats, scales on low battery)
 }
 ```
 
-From the OpMode you only call `intake.setState(State.IN)`. Writing to the motor is done for you after `update()`
-(skipped when nothing changed, scaled when the battery sags). A wrong name in `motor("...")` is listed on the Driver
-Station instead of crashing. To make a lift, copy the file, rename the states (`DOWN`, `UP`, `HOLD`), change the
-name and the powers. Then add it in your `MyRobot` class, **most important first**:
+From the OpMode you only call `intake.setState(State.IN)`. A wrong name in `robot.motor("...", ...)` is listed on the
+Driver Station instead of crashing. To make a lift, copy the file, rename the states (`DOWN`, `UP`, `HOLD`), change
+the name and the powers. Then add it in your `MyRobot` class:
 
 ```java
 intake = new SampleIntakeSubsystem(robot);
@@ -324,18 +321,20 @@ robot.add(lift, intake);
 
 ### Priority
 
-Every subsystem declares how important it is in `super(Priority.X, robot)`:
+The **id is the priority**: every loop the scheduler reads, computes and writes subsystems from id 0 upwards, so
+give the mechanism your robot cannot do without (a shooter, a lift) the lowest id. The motor's tier in `robot.motor(...)`
+decides who loses power first when the battery sags:
 
-| Priority | Use it for | What it does |
+| Tier | Use it for | What it does |
 |---|---|---|
-| `CRITICAL` | The mechanism the robot cannot do without (a shooter) | Updated first; its motors are never shed when the battery sags |
-| `HIGH` | Important mechanisms | Updated early; treated like the drivetrain by the battery budget |
-| `NORMAL` | Most mechanisms | Updated after the important ones; shed when the battery is low |
-| `LOW` | Nice to have | Updated last; shed first |
+| `CRITICAL_BALLISTICS` | A shooter or anything that must stay at a steady speed | Voltage-compensated, never shed |
+| `DRIVETRAIN` | Important mechanisms | Scaled down smoothly when the battery sags, not shed |
+| `AUXILIARY` | Intakes and conveyors | Shed first (below 9.6 V), restored at 10.2 V |
 
-Subsystems with the same priority keep the order you list them in `robot.add(...)`. With plain states nothing
-competes for a mechanism, so priority means **who is updated first and who loses power first** when the battery
-drops. (Two commands fighting over one mechanism is a Level 2 topic.)
+Each loop runs four stages in a fixed order, the same for every subsystem: `readSensors`, then `compute`, then the
+power-budget step, then `writeActuators`. A beginner only needs `compute` (state to power) and `writeActuators` (one
+line). Add `readSensors` when you have a sensor to read. Nothing is allocated during a loop, and a subsystem that
+throws is recorded in `scheduler.getLastError()` while the rest keep running. See [docs/SCHEDULER.md](docs/SCHEDULER.md).
 
 ## Step 9: Telemetry at 10 Hz
 
@@ -369,139 +368,32 @@ How it works, in words:
 - **`robot.printTelemetry()` goes through the same window.** Call it between `beginTick()` and `commitTick()` as above.
   If you would rather use ordinary `telemetry.addData(...)` calls, finish the loop with `robot.flushTelemetry()`
   instead of `telemetry.update()`: it sends the frame when the window is open and clears the lines when it is not.
-- **During init** use the same gate with `sleep(20)` between loops, as `MyRobot...initLoop()` does.
+- **During init** use the same gate with `sleep(20)` between loops, as `robot.initLoop()` does.
 - **Counting.** `getTransmittedPacketCount()` and `getSkippedTickCount()` tell you how many frames went out and how
   many loops were skipped; the tests use a virtual clock (`advanceClockSeconds`) so they need no robot.
-
-## Level 2: commands, requirements and triggers
-
-When the `if` chain gets long, or two things must never use one mechanism at once, move up to the scheduler's full
-toolkit. Nothing above changes; this is extra. `templates/advanced/` has a complete example: `AdvancedIntakeSubsystem`
-(a beam-break piece counter and commands), `AdvancedAutoRoutine` (the same auto as commands and triggers) and
-`AdvancedAutoTemplate` (the OpMode).
-
-A Level 2 subsystem implements `Subsystem` directly, with a unique id (0 to 15) and three phases the scheduler calls
-every loop, in this order:
-
-```java
-public final class Lift implements Subsystem {
-    private final CachedMotor motor;                 // write caching + battery budgeting
-    private double targetPower, lastDt = 0.01;
-
-    public Lift(DcMotorEx raw, PowerBudgeter budgeter) {
-        motor = new CachedMotor(raw, PowerBudgeter.PriorityTier.AUXILIARY, budgeter);
-    }
-
-    @Override public int subsystemId() { return 1; }         // unique per robot, 0 to 15
-
-    @Override public void readSensors(double dt) { /* read encoders and sensors */ }
-    @Override public void compute(double dt)     { lastDt = dt; motor.setTargetPower(targetPower); }
-    @Override public void writeActuators()       { motor.flush(lastDt); }
-
-    public void setPower(double p) { targetPower = p; }
-}
-```
-
-Register it, and give it a **default command** so it is never left running unattended:
-
-```java
-scheduler.registerSubsystem(lift);                       // or setDefaultCommand(...), which registers it too
-scheduler.setDefaultCommand(lift, Commands.requiring(Commands.run(() -> lift.setPower(0)), lift));
-```
-
-### Commands
-
-A command is a lambda that runs a little each loop and returns `true` when it is done:
-
-```java
-Command raise = dt -> { lift.setPower(1); return lift.atTop(); };
-```
-
-Build bigger ones with `Commands` (import it statically):
-
-| | |
-|---|---|
-| `runOnce(r)` / `run(r)` | Do something once / every loop |
-| `waitSeconds(s)` / `waitUntil(cond)` / `waitForever()` | Wait |
-| `sequence(a, b, c)` | One after another |
-| `parallel(a, b)` | Together; done when **all** are done |
-| `race(a, b)` | Together; done when the **first** is done, cancels the rest |
-| `deadline(main, others...)` | Together; done when `main` is done, cancels the rest |
-| `until(c, cond)` / `timeout(c, seconds)` | Give up on `c` when `cond` is true / after a time |
-| `conditional(cond, a, b)` / `repeat(n, c)` | Choose when it starts / run n times |
-| `requiring(c, subsystems...)` | Say which subsystems `c` owns |
-| `new StateMachine<>(...)` | States are commands; move on `whenDone` or a condition |
-
-Prefer a class with a lifecycle? Extend `CommandBase` and override `init()`, `execute(dt)`, `isFinished()` and
-`end(interrupted)`; pass the subsystems it owns to `super(lift)`. `AdvancedIntakeSubsystem.intakeFor` is an example.
-
-### Who owns what
-
-A command that owns a subsystem (through `requiring(...)` or `CommandBase`) **cancels any running command that
-owns the same subsystem** when it is scheduled, so two commands never fight over one motor. A `sequence` or
-`parallel` owns everything its parts own, for the whole time it runs. Commands with no subsystem just run alongside
-everything else.
-
-### Triggers
-
-A trigger watches a condition and schedules commands on its edges:
-
-```java
-scheduler.registerTrigger(new Trigger(() -> robot.speed() < 50)           // robot has nearly stopped
-        .onRising(runOnce(() -> lift.setPower(1)))                        // once, when it becomes true
-        .whileHeld(Commands.requiring(Commands.run(() -> lift.setPower(0.1)), lift)));   // scheduled on true, cancelled on false
-```
-
-`onRising`, `onFalling` and `whileHeld` are the three bindings. A trigger starts out "false", so a condition that
-is already true on its first poll counts as a rising edge.
-
-### The loop
-
-```java
-while (opModeIsActive() && scheduler.isScheduled(auto)) {
-    robot.update();          // = scheduler.update(): one tick, dt measured for you
-}
-```
-
-Each tick runs four stages in a fixed order (see [docs/SCHEDULER.md](docs/SCHEDULER.md)): the bulk-cache hook,
-every `readSensors`, then triggers / commands / default commands / every `compute`, then the power-budget hook and
-every `writeActuators`. Nothing is allocated during a tick. A command, trigger or subsystem that throws is
-recorded in `scheduler.getLastError()` and counted in `getErrorCount()`; a throwing command is cancelled and the
-rest keep running.
-
-> With a default command registered the scheduler is never empty, so `scheduler.isIdle()` is never true. Wait on
-> your own routine with `scheduler.isScheduled(routine)` as above.
-
-## Step 9: Telemetry at 10 Hz
-
-Driver Station telemetry is slow and allocates, so send it at most 10 times a second. `robot.telemetry()` is a
-`TelemetryCompact`: it opens a 100 ms window, formats numbers without creating strings, and sends one frame.
-
-```java
-TelemetryCompact t = robot.telemetry();
-if (t.beginTick()) {                         // true about every 100 ms
-    robot.printTelemetry();                  // pose, follower status, battery, setup problems
-    t.addInt("Pieces", intake.getPieceCount());
-    t.addDouble("Speed (mm/s)", robot.speed(), 0);
-    t.addPose("Predicted stop", robot.predictedPose().x, robot.predictedPose().y, robot.predictedPose().theta);
-    t.commitTick();                          // sends the frame
-}
-```
-
-If you build lines the ordinary way with `telemetry.addData(...)` every loop, end the loop with
-`robot.flushTelemetry()` instead of `telemetry.update()`: it sends at most 10 frames a second and drops the rest.
 
 ## Predicted stop point
 
 Every localization (Pinpoint and two-wheel) also gives you a **filtered velocity** and a **predicted stop point**:
 where the robot will coast to if the power were cut now. It is for autos: start a mechanism a little early so it is
-ready exactly when the robot arrives. `bot.near(...)` in the sample auto uses it (and `AdvancedAutoRoutine` uses it in two triggers).
+ready exactly when the robot arrives. `bot.near(...)` in the sample auto uses it.
 
 `robot.motion()` is one consistent snapshot (pose, raw and filtered velocity in mm/s, predicted stop);
 `robot.predictedPose()` and `robot.speed()` are shortcuts. Forward and sideways deceleration differ, so there are
-three live settings in Dashboard (`KodiConfig`): `velocityFilter` (0 or 1 = no filtering, 0.8 is a good start), `glideDecelFwd` (about 2000 mm/s^2)
-and `glideDecelStrafe` (about 3000 mm/s^2); at 0 the predicted stop point is simply the current pose. Tuner test 7 tells you the values for your robot. The follower itself does
-not use the prediction, so tuning it never changes how paths are driven.
+live settings in Dashboard (`KodiConfig`): `kalmanQ`, `kalmanR` (the [Kalman filter](#the-kalman-velocity-filter)), `glideDecelFwd`
+(about 2000 mm/s^2) and `glideDecelStrafe` (about 3000 mm/s^2); at 0 the predicted stop point is simply the current pose.
+Tuner test 7 tells you the deceleration values for your robot. The follower itself does not use the prediction, so
+tuning it never changes how paths are driven.
+
+### The Kalman velocity filter
+
+Raw velocity is noisy, and a noisy velocity makes the predicted stop jump around. `KF` (`math/KF`) is a one-value
+Kalman filter, and one runs on each of x and y velocity. Two numbers set it: **`kalmanQ`** (process noise: how fast the
+real velocity can change, so higher means it follows quicker) and **`kalmanR`** (measurement noise: how much you distrust
+the sensor, so higher means smoother). Only their ratio really matters. Both start at 0, and **the filter acts only when
+both are above 0**; otherwise the raw velocity is used. Good first values are Q 0.1 and R 1; raise Q if the filtered speed
+lags behind real pushes, raise R if it is still jumpy. Tuner test 9 prints raw and filtered speed side by side so you can
+see the effect live. It filters velocity only, never the pose, so paths are driven exactly as before.
 
 ## What it protects you from
 
@@ -510,8 +402,8 @@ not use the prediction, so tuning it never changes how paths are driven.
 - A stuck robot: the per-waypoint timeout stops it; `follower.status()` says why.
 - A dead odometry thread or a lost Pinpoint: the follower stops the motors.
 - Redundant hub writes and battery droop: motors go through `CachedMotor` + `PowerBudgeter`.
-- A mechanism left spinning: `robot.shutdown()` cancels every command and ticks the scheduler once more so each
-  subsystem writes its stopped state.
+- A mechanism left spinning: `robot.shutdown()` ticks the scheduler once more so each
+  subsystem writes its current state (`MyRobot.shutdown()` sets your mechanisms to off first).
 
 ## Troubleshooting
 
@@ -528,30 +420,24 @@ not use the prediction, so tuning it never changes how paths are driven.
 | `NOT TUNED: set ...` and the robot will not move | Pursuit values are still 0 | Set the listed values above 0 in Dashboard (`KodiConfig`), see Step 5 |
 | "TICKS_PER_MM is 0" (two wheels) | The encoder scale was never set | Set `KodiConfig.TICKS_PER_MM` for your wheels (Step 3, Option B) |
 | Path ends `TIMED_OUT` | A waypoint took longer than `timeoutSec`, or the tolerance is too tight | Raise `timeoutSec` or `toleranceXY` |
-| `Subsystem id N is already used by ...` | Two subsystems share an id (a Level 2 subsystem uses an id that `robot.add` also handed out) | Give each its own id from 0 to 15, or use only one style |
-| `A default command must require its subsystem` | The default command does not own it | Wrap it: `Commands.requiring(cmd, subsystem)` |
-| `scheduler.isIdle()` never becomes true | A default command is always scheduled | Wait with `scheduler.isScheduled(yourRoutine)` |
-| `Scheduler is full (32 active commands)` in `getLastError()` | More than 32 commands at once | Merge them with `parallel(...)` or cancel finished ones |
-| My direct `intake.requestState(...)` call keeps being undone | The default command idles an unowned subsystem | Control it through commands, or leave out the default command |
+| `Subsystem id N is already used by ...` | Two subsystems share an id | Give each its own id from 0 to 15 (lower runs first) |
+| Predicted stop jumps around | Raw velocity is noisy | Set `kalmanQ` and `kalmanR` above 0 (try 0.1 and 1), tuner test 9 |
 
 ## Upgrading
 
 - **From the centimetre version:** every length moved to millimetres. Multiply your old `targetR`, `hBr`, `vBr`,
   `toleranceXY` and every `goTo(x, y)` coordinate by 10. `TICKS_TO_CM_GOBILDA` is now `TICKS_PER_MM` (19.894 for
   the goBILDA 4-bar pod). `execute()` now clears the queued points, so the next chain starts fresh.
-- **Scheduler lanes were replaced by subsystem requirements.** `scheduler.run("intake", cmd)` and `cancelLane`
-  are gone: give the command a subsystem (`Commands.requiring(cmd, intake)`) and scheduling it replaces whatever
-  owns that subsystem. `scheduler.run(cmd)` is now `scheduler.schedule(cmd)`, `update(dt)` is `tick(dt)`, and
-  `activeCount()` is `getActiveCommandCount()`. A command now starts the moment it is scheduled, and one scheduled
-  from inside another command first runs on the next tick.
+- **The command system is gone.** `Command`, `Commands`, `CommandBase`, `StateMachine`, `Trigger`, `KodiPursuit.asCommand()`,
+  scheduler lanes and default commands were removed: a mechanism is a `Subsystem` with states, and an autonomous is a
+  `switch` over steps. `Scheduler` now only runs subsystems (`registerSubsystem`, `tick(dt)` / `update()`), sorted by id.
+- **`velocityFilter` became the Kalman filter** (`kalmanQ`, `kalmanR`; both 0 = no filtering). `MotionMath.lowPass` is gone.
+- **One tuner class.** `TunerTests`, `TunerTest`, `PathMetrics`, `TuningAdvice`, `GlideAdvice` and `LocalizationDiagnosis` now live inside
+  `KodiTuner` (`KodiTuner.PathMetrics` and so on).
 - **Pursuit values and `TICKS_PER_MM` now default to 0** and an untuned follower ends in `NOT_TUNED` instead of
   driving. Copy your tuned numbers into your OpMode (Step 5) or the Dashboard.
-- **The beginner path is states and `if`s.** `SampleIntakeSubsystem` is now a `StateSubsystem` with `OFF / IN / OUT`
-  and no sensor; the old beam-break + commands version is `templates/advanced/AdvancedIntakeSubsystem`, and the
-  command/trigger auto is `templates/advanced/AdvancedAutoTemplate`. Autos build the robot through
-  `MyRobotPinpoint` / `MyRobotTwoWheel`.
-- **`examples/` became `templates/`** (`PinpointTunerTemplate`, `TwoWheelTunerTemplate`, `PinpointAutoTemplate`,
-  `TwoWheelAutoTemplate`, `SampleIntakeSubsystem`).
+- **Templates:** `MyRobot` (one `switch` for Pinpoint or two wheels + IMU), `AutoTemplate`, `TunerTemplate` and
+  `SampleIntakeSubsystem` replace the Pinpoint/TwoWheel-specific templates and `examples/`.
 
 ## Developing
 

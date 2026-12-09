@@ -3,51 +3,49 @@ package org.firstinspires.ftc.teamcode.templates;
 import static org.junit.Assert.assertEquals;
 
 import org.firstinspires.ftc.teamcode.command.Scheduler;
+import org.firstinspires.ftc.teamcode.hardware.CachedMotor;
 import org.firstinspires.ftc.teamcode.hardware.PowerBudgeter;
-import org.firstinspires.ftc.teamcode.wrapper.StateSubsystem;
 import org.junit.Test;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
- * Drives the beginner intake template through a real scheduler: each state gives the power its ifs promise, and a
- * missing motor is listed as a problem while the subsystem keeps running.
+ * Drives the beginner intake template through a real scheduler with no hardware: it starts off, each state gives the
+ * power its ifs promise, and the motor write goes through after compute.
  */
 public class SampleIntakeSubsystemTest {
-    private final List<String> problems = new ArrayList<>();
-    private final SampleIntakeSubsystem intake = new SampleIntakeSubsystem(null, new PowerBudgeter(), problems);
+    private final CachedMotor motor = new CachedMotor(null, PowerBudgeter.PriorityTier.AUXILIARY, new PowerBudgeter());
+    private final SampleIntakeSubsystem intake = new SampleIntakeSubsystem(motor);
     private final Scheduler s = new Scheduler();
 
     public SampleIntakeSubsystemTest() {
-        StateSubsystem.register(s, intake);
+        s.registerSubsystem(intake);
     }
 
     @Test
     public void startsOffAndStopped() {
         s.tick(0.02);
         assertEquals(SampleIntakeSubsystem.State.OFF, intake.getState());
-        assertEquals(0.0, intake.getMotor().getTargetPower(), 0);
+        assertEquals(0.0, motor.getTargetPower(), 0);
+        assertEquals(SampleIntakeSubsystem.SUBSYSTEM_ID, intake.subsystemId());
     }
 
     @Test
     public void eachStateSetsItsPower() {
         intake.setState(SampleIntakeSubsystem.State.IN);
         s.tick(0.02);
-        assertEquals(1.0, intake.getMotor().getTargetPower(), 1e-9);
+        assertEquals(1.0, motor.getTargetPower(), 1e-9);
         intake.setState(SampleIntakeSubsystem.State.OUT);
         s.tick(0.02);
-        assertEquals(-0.8, intake.getMotor().getTargetPower(), 1e-9);
+        assertEquals(-0.8, motor.getTargetPower(), 1e-9);
         intake.setState(SampleIntakeSubsystem.State.OFF);
         s.tick(0.02);
-        assertEquals(0.0, intake.getMotor().getTargetPower(), 1e-9);
+        assertEquals(0.0, motor.getTargetPower(), 1e-9);
     }
 
     @Test
-    public void missingHardwareIsReportedAndTheSubsystemStillRuns() {
-        assertEquals(1, problems.size());
+    public void theMotorIsWrittenEveryTickAfterCompute() {
         intake.setState(SampleIntakeSubsystem.State.IN);
-        for (int i = 0; i < 10; i++) s.tick(0.02);
+        s.tick(0.02);
+        assertEquals(1.0, motor.getLastAppliedPower(), 0.5);
         assertEquals(0, s.getErrorCount());
     }
 }

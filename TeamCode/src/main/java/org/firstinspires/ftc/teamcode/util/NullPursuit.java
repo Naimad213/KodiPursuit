@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.util;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.command.Command;
 import org.firstinspires.ftc.teamcode.interfaces.KodiPursuit;
 
 import java.util.List;
@@ -31,7 +30,6 @@ public final class NullPursuit implements KodiPursuit {
         for (String p : problems) telemetry.addLine(" - " + p);
     }
 
-    @Override public Command asCommand() { return Command.NOOP; }
     @Override public int waypointIndex() { return -1; }
     @Override public boolean finished() { return true; }
     @Override public PursuitController.Status status() { return PursuitController.Status.IDLE; }

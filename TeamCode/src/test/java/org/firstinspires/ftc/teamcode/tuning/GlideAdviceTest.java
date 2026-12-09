@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
+import org.firstinspires.ftc.teamcode.tuning.KodiTuner.GlideAdvice;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 

@@ -8,8 +8,8 @@ package org.firstinspires.ftc.teamcode.util;
  * the per-waypoint timeout (<= 0 disables it); the velocity filter and the two glide decelerations (mm/s^2).
  * Every value starts at 0 on purpose: gearing, wheels and pulleys differ per robot, so nothing moves until the team
  * sets its own numbers. {@link #missing()} lists the values that must be above 0 before a path may drive (the follower
- * then ends in {@code NOT_TUNED}); {@code timeoutSec}, {@code velocityFilter} and the glide decelerations may stay 0
- * (no timeout, unfiltered velocity, predicted stop = current pose).
+ * then ends in {@code NOT_TUNED}); {@code timeoutSec}, {@code kalmanQ} / {@code kalmanR} and the glide decelerations may stay 0
+ * (no timeout, unfiltered velocity while either Kalman value is 0, predicted stop = current pose).
  * {@link KodiConfig#fill(PursuitParams)} copies the live Dashboard values into one of these.
  */
 public final class PursuitParams {
@@ -24,7 +24,7 @@ public final class PursuitParams {
 
     public double timeoutSec;
 
-    public double velocityFilter;
+    public double kalmanQ, kalmanR;
     public double glideDecelFwd, glideDecelStrafe;
 
     public String missing() {

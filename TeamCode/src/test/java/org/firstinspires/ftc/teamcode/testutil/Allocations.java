@@ -1,11 +1,11 @@
 package org.firstinspires.ftc.teamcode.testutil;
 
-import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 
 /**
- * Reads how many bytes the calling thread has allocated so tests can prove a loop allocates nothing. It reaches the
- * HotSpot-only {@code com.sun.management.ThreadMXBean} through reflection, so the test sources compile on any JDK;
+ * Reads how many bytes the calling thread has allocated so tests can prove a loop allocates nothing. It reaches
+ * {@code java.lang.management.ManagementFactory} and the HotSpot-only {@code com.sun.management.ThreadMXBean} only
+ * through reflection, because Android Studio compiles unit tests against android.jar, which has neither class;
  * {@link #supported()} is false where that API is missing and the allocation tests skip themselves.
  */
 public final class Allocations {
@@ -20,7 +20,7 @@ public final class Allocations {
         Method bytes = null;
         try {
             Class<?> type = Class.forName("com.sun.management.ThreadMXBean");
-            Object candidate = ManagementFactory.getThreadMXBean();
+            Object candidate = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null);
             if (type.isInstance(candidate) && (Boolean) type.getMethod("isThreadAllocatedMemorySupported").invoke(candidate)) {
                 bytes = type.getMethod("getThreadAllocatedBytes", long.class);
                 bean = candidate;

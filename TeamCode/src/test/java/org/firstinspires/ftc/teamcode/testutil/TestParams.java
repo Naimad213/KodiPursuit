@@ -20,7 +20,8 @@ public final class TestParams {
         p.toleranceXY = 30.0;
         p.toleranceR = 3.0;
         p.timeoutSec = 10.0;
-        p.velocityFilter = 0.8;
+        p.kalmanQ = 0.1;
+        p.kalmanR = 1.0;
         p.glideDecelFwd = 2000.0;
         p.glideDecelStrafe = 3000.0;
         return p;

@@ -13,37 +13,10 @@ public class MotionMathTest {
     private static final double FWD = 2000, STR = 3000;
 
     @Test
-    public void lowPassAlphaOneIsPassThrough() {
-        assertEquals(500, MotionMath.lowPass(100, 500, 1.0), 1e-12);
-    }
-
-    @Test
-    public void lowPassAlphaZeroMeansNoFiltering() {
-        assertEquals(500, MotionMath.lowPass(100, 500, 0.0), 1e-12);
-        assertEquals(500, MotionMath.lowPass(100, 500, -1.0), 1e-12);
-    }
-
-    @Test
     public void glideWithZeroDecelDoesNotBlowUp() {
         double[] out = new double[2];
         MotionMath.glide(0, 0, 0, 800, 800, 0.0, 0.0, out);
         assertTrue(Double.isFinite(out[0]) && Double.isFinite(out[1]));
-    }
-
-    @Test
-    public void lowPassStepResponseConverges() {
-        double v = 0;
-        double first = MotionMath.lowPass(v, 1000, 0.8);
-        assertEquals(800, first, 1e-9);
-        for (int i = 0; i < 20; i++) v = MotionMath.lowPass(v, 1000, 0.8);
-        assertEquals(1000, v, 1e-6);
-    }
-
-    @Test
-    public void lowPassTreatsBadInputAsZero() {
-        assertEquals(200, MotionMath.lowPass(1000, Double.NaN, 0.8), 1e-9);
-        assertEquals(0, MotionMath.lowPass(Double.NaN, Double.POSITIVE_INFINITY, 0.8), 1e-12);
-        assertEquals(500, MotionMath.lowPass(100, 500, Double.NaN), 1e-12);
     }
 
     @Test

@@ -1,38 +1,40 @@
 package org.firstinspires.ftc.teamcode.templates;
 
-import com.qualcomm.robotcore.hardware.HardwareMap;
-
-import org.firstinspires.ftc.teamcode.command.Priority;
+import org.firstinspires.ftc.teamcode.command.Subsystem;
 import org.firstinspires.ftc.teamcode.hardware.CachedMotor;
 import org.firstinspires.ftc.teamcode.hardware.PowerBudgeter;
 import org.firstinspires.ftc.teamcode.wrapper.KodiRobot;
-import org.firstinspires.ftc.teamcode.wrapper.StateSubsystem;
-
-import java.util.List;
 
 /**
  * The simplest possible mechanism, to copy and edit: a one-motor intake with three states, OFF, IN and OUT. From your
- * OpMode you only ever call {@code setState(State.IN)}; every loop {@code update()} reads the state with plain ifs
- * and sets the motor power, and the base class writes it. There are no sensors, ids or commands. To make your own,
- * copy this file, rename the states ({@code OPEN / CLOSED}, {@code UP / DOWN}), change the configuration name in
- * {@code motor("intake")}, pick a {@link Priority} (CRITICAL for the mechanism the robot cannot do without, LOW for
- * a nice-to-have) and set your own powers. The second constructor takes the pieces directly so the JVM tests can
- * build it without a robot.
+ * OpMode you only ever call {@code setState(State.IN)}; every loop {@code compute} turns the state into a motor power
+ * with plain ifs and {@code writeActuators} sends it (the {@link CachedMotor} skips repeated writes and scales power
+ * when the battery sags). {@link #SUBSYSTEM_ID} is the priority: the scheduler runs subsystems from id 0 upwards, so
+ * give the mechanism your robot depends on the lowest id (ids must be different, 0 to 15). To make your own, copy this
+ * file, rename the states ({@code OPEN / CLOSED}, {@code UP / DOWN}), change the configuration name in
+ * {@code robot.motor("intake", ...)} and set your own powers. A wrong name is listed on the Driver Station instead of
+ * crashing. The second constructor takes a ready motor so the JVM tests can build it without a robot.
  */
-public final class SampleIntakeSubsystem extends StateSubsystem {
+public final class SampleIntakeSubsystem implements Subsystem {
+    public static final int SUBSYSTEM_ID = 0;
+
     public enum State { OFF, IN, OUT }
 
     private final CachedMotor motor;
     private State state = State.OFF;
+    private double lastDt = 0.01;
 
     public SampleIntakeSubsystem(KodiRobot robot) {
-        super(Priority.NORMAL, robot);
-        motor = motor("intake");
+        this(robot.motor("intake", PowerBudgeter.PriorityTier.AUXILIARY));
     }
 
-    public SampleIntakeSubsystem(HardwareMap hardwareMap, PowerBudgeter budgeter, List<String> problems) {
-        super(Priority.NORMAL, hardwareMap, budgeter, problems);
-        motor = motor("intake");
+    public SampleIntakeSubsystem(CachedMotor motor) {
+        this.motor = motor;
+    }
+
+    @Override
+    public int subsystemId() {
+        return SUBSYSTEM_ID;
     }
 
     public void setState(State newState) {
@@ -44,7 +46,8 @@ public final class SampleIntakeSubsystem extends StateSubsystem {
     }
 
     @Override
-    protected void update() {
+    public void compute(double dtSeconds) {
+        if (dtSeconds > 0) lastDt = dtSeconds;
         if (state == State.IN) {
             motor.setTargetPower(1.0);
         } else if (state == State.OUT) {
@@ -52,6 +55,11 @@ public final class SampleIntakeSubsystem extends StateSubsystem {
         } else {
             motor.setTargetPower(0);
         }
+    }
+
+    @Override
+    public void writeActuators() {
+        motor.flush(lastDt);
     }
 
     public CachedMotor getMotor() {

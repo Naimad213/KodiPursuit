@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.util;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.command.Command;
 import org.firstinspires.ftc.teamcode.interfaces.KodiDrive;
 import org.firstinspires.ftc.teamcode.interfaces.KodiLocalization;
 import org.firstinspires.ftc.teamcode.interfaces.KodiPursuit;
@@ -15,7 +14,7 @@ import java.util.List;
  * Pure Pursuit path follower. The maths lives in {@link PursuitController}; this class queues waypoints and runs the
  * controller on a background "KodiPursuit" thread at about 100 Hz. Units: millimetres and degrees. Waypoints with a
  * non-finite x or y are skipped (counted in {@code getRejectedWaypoints}); the queue is always consumed by
- * {@code execute} or {@code asCommand}, so a late call cannot leak into the next path, and only one path runs at a time.
+ * {@code execute}, so a late call cannot leak into the next path, and only one path runs at a time.
  * The thread waits for the first real pose before starting, re-reads {@link KodiConfig} every loop so Dashboard edits
  * apply live, stops the motors if localization becomes unhealthy, and on any unexpected failure leaves the robot stopped
  * and keeps the message in {@code getLastError}.
@@ -101,28 +100,6 @@ public class KodiPathing implements KodiPursuit {
         pursuitThread = new Thread(() -> runPath(path), "KodiPursuit");
         pursuitThread.setPriority(Thread.MAX_PRIORITY);
         pursuitThread.start();
-    }
-
-    @Override
-    public Command asCommand() {
-        final List<Point> path = takeQueue();
-        return new Command() {
-            @Override
-            public void start() {
-                if (!finished()) kill();
-                startPath(path);
-            }
-
-            @Override
-            public boolean run(double dt) {
-                return finished();
-            }
-
-            @Override
-            public void cancel() {
-                kill();
-            }
-        };
     }
 
     @Override

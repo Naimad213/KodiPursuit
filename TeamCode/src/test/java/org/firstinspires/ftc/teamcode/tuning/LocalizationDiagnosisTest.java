@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
+import org.firstinspires.ftc.teamcode.tuning.KodiTuner.LocalizationDiagnosis;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 

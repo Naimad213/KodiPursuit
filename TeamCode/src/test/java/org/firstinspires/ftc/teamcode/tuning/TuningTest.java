@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
+import org.firstinspires.ftc.teamcode.tuning.KodiTuner.PathMetrics;
+import org.firstinspires.ftc.teamcode.tuning.KodiTuner.TuningAdvice;
 import org.firstinspires.ftc.teamcode.testutil.TestParams;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
