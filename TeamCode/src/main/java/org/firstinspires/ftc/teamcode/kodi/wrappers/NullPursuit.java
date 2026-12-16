@@ -32,7 +32,7 @@ public final class NullPursuit extends KodiPursuit {
     }
 
     @Override public int waypointIndex() { return -1; }
-    @Override public boolean finished() { return true; }
+    @Override public boolean finished() { return false; }
     @Override public boolean busy() { return false; }
     @Override public boolean nearTarget(double radiusMm) { return false; }
     @Override public PathStatus status() { return PathStatus.IDLE; }

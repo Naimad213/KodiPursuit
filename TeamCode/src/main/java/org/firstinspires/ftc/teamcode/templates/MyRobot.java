@@ -1,6 +1,6 @@
 package org.firstinspires.ftc.teamcode.templates;
 
-import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
+
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
@@ -37,8 +37,8 @@ public class MyRobot {
 
     public static PinpointConstants pinpointConstants = new PinpointConstants()
             .hardwareMapName("pinpoint")
-            .strafePodX(-84)
-            .forwardPodY(-168);
+            .forwardPodX(-84)
+            .strafePodY(-168);
 
     public static TwoWheelConstants twoWheelConstants = new TwoWheelConstants()
             .verticalEncoder("verticalEncoder")

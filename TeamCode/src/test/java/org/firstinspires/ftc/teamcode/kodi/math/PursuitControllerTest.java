@@ -59,7 +59,7 @@ public class PursuitControllerTest {
     @Test
     public void anUntunedRobotRefusesToMoveAndNamesTheMissingValues() {
         PursuitParams zero = new PursuitParams();
-        assertEquals("hV, vV, rV, targetR, targetT, toleranceXY, toleranceR", zero.missing());
+        assertEquals("hV, hA, vV, vA, rV, rA, targetR, targetT, toleranceXY, toleranceR", zero.missing());
         c.start(path(500, 0, Double.NaN), new Point(0, 0, 0), zero);
         assertEquals(PathStatus.NOT_TUNED, c.status());
         assertFalse(c.isRunning());
@@ -71,11 +71,49 @@ public class PursuitControllerTest {
     }
 
     @Test
+    public void startUntunedClearsPreviousTarget() {
+        begin(0, 0, 0, path(500, 0, 0));
+        assertTrue(c.lastTarget() != null);
+        PursuitParams zero = new PursuitParams();
+        c.start(path(900, 900, 0), new Point(0, 0, 0), zero);
+        assertEquals(PathStatus.NOT_TUNED, c.status());
+        assertNull(c.lastTarget());
+    }
+
+    @Test
+    public void resetClearsTargetAndInfinityHeadingDoesNotStall() {
+        begin(0, 0, 0, path(500, 0, Double.POSITIVE_INFINITY));
+        assertEquals(PathStatus.FINISHED, run(10));
+        assertEquals(500, x, params.toleranceXY);
+        c.reset();
+        assertNull(c.lastTarget());
+        assertEquals(PathStatus.IDLE, c.status());
+
+        PursuitParams inf = TestParams.tuned();
+        inf.hV = Double.POSITIVE_INFINITY;
+        assertEquals("hV", inf.missing());
+    }
+
+    @Test
+    public void steadyStateUpdateLoopIsFast() {
+        begin(0, 0, 0, path(10_000, 0, 0));
+        Point p = new Point(0, 0, 0);
+        for (int i = 0; i < 2_000; i++) c.update(p, params);
+        long t0 = System.nanoTime();
+        for (int i = 0; i < 10_000; i++) c.update(p, params);
+        double avgUs = (System.nanoTime() - t0) / 10_000.0 / 1_000.0;
+        assertTrue("control step averaged " + avgUs + " us (expected < 500 us)", avgUs < 500.0);
+    }
+
+    @Test
     public void oneMissingValueIsEnoughToRefuse() {
         params.rV = 0;
         c.start(path(500, 0, Double.NaN), new Point(0, 0, 0), params);
         assertEquals(PathStatus.NOT_TUNED, c.status());
         assertEquals("rV", c.notTunedReason());
+        PursuitParams noAccel = TestParams.tuned();
+        noAccel.vA = 0;
+        assertEquals("vA", noAccel.missing());
         assertEquals("", TestParams.tuned().missing());
     }
 

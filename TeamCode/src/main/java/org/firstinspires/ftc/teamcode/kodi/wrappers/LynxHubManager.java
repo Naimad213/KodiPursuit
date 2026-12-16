@@ -45,16 +45,16 @@ public final class LynxHubManager {
     private int allHubCount = 0;
     private int expansionHubCount = 0;
 
-    private boolean expansionReadNeeded = true;
-    private boolean alwaysClearExpansionHub = false;
-    private boolean hasExternalServoPowerInjector = true;
+    private volatile boolean expansionReadNeeded = true;
+    private volatile boolean alwaysClearExpansionHub = false;
+    private volatile boolean hasExternalServoPowerInjector = true;
 
-    private double latestBatteryVoltage = DEFAULT_NOMINAL_VOLTAGE;
-    private long voltagePollIntervalNs = DEFAULT_VOLTAGE_POLL_INTERVAL_NS;
+    private volatile double latestBatteryVoltage = DEFAULT_NOMINAL_VOLTAGE;
+    private volatile long voltagePollIntervalNs = DEFAULT_VOLTAGE_POLL_INTERVAL_NS;
     private long lastVoltagePollNs = 0L;
-    private long controlHubClearCount = 0L;
-    private long expansionHubClearCount = 0L;
-    private long expansionHubSkipCount = 0L;
+    private volatile long controlHubClearCount = 0L;
+    private volatile long expansionHubClearCount = 0L;
+    private volatile long expansionHubSkipCount = 0L;
 
     /**
      * Constructs a standalone hub manager for pure-JVM simulation or testing without a live {@link HardwareMap}.
@@ -181,7 +181,7 @@ public final class LynxHubManager {
      *
      * <p>Allocation guarantee: {@code 0 bytes/tick}.</p>
      */
-    public void clearBulkCaches() {
+    public synchronized void clearBulkCaches() {
         if (controlHub != null) {
             controlHub.clearBulkCache();
             controlHubClearCount++;
@@ -214,7 +214,7 @@ public final class LynxHubManager {
     /**
      * Forces an immediate battery voltage read on the next or current call, bypassing the 100 ms poll throttle.
      */
-    public void forceVoltageRead() {
+    public synchronized void forceVoltageRead() {
         lastVoltagePollNs = 0L;
         if (primaryVoltageSensor != null) {
             double v = primaryVoltageSensor.getVoltage();
@@ -255,7 +255,7 @@ public final class LynxHubManager {
      *
      * @param simulatedVoltageVolts battery voltage in volts
      */
-    public void setSimulatedBatteryVoltage(double simulatedVoltageVolts) {
+    public synchronized void setSimulatedBatteryVoltage(double simulatedVoltageVolts) {
         if (Double.isFinite(simulatedVoltageVolts) && simulatedVoltageVolts > 0.0) {
             this.latestBatteryVoltage = simulatedVoltageVolts;
         }

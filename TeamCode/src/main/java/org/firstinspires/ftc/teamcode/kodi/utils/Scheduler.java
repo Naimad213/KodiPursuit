@@ -34,7 +34,7 @@ public final class Scheduler {
     }
 
     public Scheduler(DoubleSupplier clock) {
-        this.clock = clock;
+        this.clock = clock != null ? clock : () -> System.nanoTime() * 1e-9;
     }
 
     public void registerSubsystems(Subsystem... newSubsystems) {
@@ -80,40 +80,40 @@ public final class Scheduler {
     }
 
     public void tick(double dtSeconds) {
-        double dt = dtSeconds >= 0 ? dtSeconds : 0;
+        double dt = (Double.isFinite(dtSeconds) && dtSeconds >= 0) ? dtSeconds : 0;
 
         if (bulkCacheHook != null) {
             try {
                 bulkCacheHook.run();
-            } catch (RuntimeException ex) {
+            } catch (Throwable ex) {
                 recordError(ex);
             }
         }
         for (int i = 0; i < subsystemCount; i++) {
             try {
                 subsystems[i].readSensors(dt);
-            } catch (RuntimeException ex) {
+            } catch (Throwable ex) {
                 recordError(ex);
             }
         }
         for (int i = 0; i < subsystemCount; i++) {
             try {
                 subsystems[i].compute(dt);
-            } catch (RuntimeException ex) {
+            } catch (Throwable ex) {
                 recordError(ex);
             }
         }
         if (powerBudgetHook != null) {
             try {
                 powerBudgetHook.accept(dt);
-            } catch (RuntimeException ex) {
+            } catch (Throwable ex) {
                 recordError(ex);
             }
         }
         for (int i = 0; i < subsystemCount; i++) {
             try {
                 subsystems[i].writeActuators();
-            } catch (RuntimeException ex) {
+            } catch (Throwable ex) {
                 recordError(ex);
             }
         }
@@ -125,6 +125,10 @@ public final class Scheduler {
         subsystemCount = 0;
         tickCount = 0L;
         lastTime = Double.NaN;
+        lastError = null;
+        errorCount = 0;
+        bulkCacheHook = null;
+        powerBudgetHook = null;
     }
 
     public int getSubsystemCount() {

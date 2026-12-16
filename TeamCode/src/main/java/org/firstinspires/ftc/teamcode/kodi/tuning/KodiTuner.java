@@ -614,30 +614,32 @@ public abstract class KodiTuner extends LinearOpMode {
             startTheta = start.theta;
             double dx = targetX - sx, dy = targetY - sy;
             length = Math.hypot(dx, dy);
-            ux = length > MathUtil.EPSILON ? dx / length : 0;
-            uy = length > MathUtil.EPSILON ? dy / length : 0;
+            ux = length > 1e-9 ? dx / length : 0;
+            uy = length > 1e-9 ? dy / length : 0;
             turn = Double.isNaN(targetTheta) ? 0 : MathUtil.angleDiffDeg(targetTheta, startTheta);
             lastX = sx;
             lastY = sy;
         }
 
         public void record(Point pose, double timeSec) {
+            if (pose == null || !pose.isFinite() || !Double.isFinite(timeSec)) return;
             if (Double.isNaN(firstTime)) firstTime = timeSec;
             lastTime = timeSec;
             lastX = pose.x;
             lastY = pose.y;
-            if (length > MathUtil.EPSILON) {
+            if (length > 1e-9) {
                 double rx = pose.x - sx, ry = pose.y - sy;
                 double along = rx * ux + ry * uy;
                 double cross = Math.abs(rx * uy - ry * ux);
                 maxOvershoot = Math.max(maxOvershoot, along - length);
                 maxCross = Math.max(maxCross, cross);
             }
-            if (Math.abs(turn) > MathUtil.EPSILON) {
+            if (Math.abs(turn) > 1e-9) {
                 double progress = MathUtil.angleDiffDeg(pose.theta, startTheta);
                 maxHeadingOvershoot = Math.max(maxHeadingOvershoot, Math.signum(turn) * progress - Math.abs(turn));
             }
         }
+
 
         public double getLengthMm() { return length; }
         public double getTurnDeg() { return turn; }
@@ -650,6 +652,7 @@ public abstract class KodiTuner extends LinearOpMode {
             return Math.hypot(targetX - lastX, targetY - lastY);
         }
     }
+
 
     static final class TuningAdvice {
         private TuningAdvice() {
@@ -676,6 +679,10 @@ public abstract class KodiTuner extends LinearOpMode {
             }
             if (status == PathStatus.KILLED) {
                 out.add("Stopped by you.");
+                return out;
+            }
+            if (status == PathStatus.NOT_TUNED) {
+                out.add("NOT TUNED: set all required pursuit parameters above 0 first.");
                 return out;
             }
 
@@ -739,6 +746,10 @@ public abstract class KodiTuner extends LinearOpMode {
                         Double.isFinite(speedMmS) ? speedMmS : 0.0, MIN_SPEED));
                 return out;
             }
+            if (!Double.isFinite(actualMm) || !Double.isFinite(predictedMm)) {
+                out.add("Bad glide measurement (non-finite pose or prediction). Check localization and run again.");
+                return out;
+            }
             double actual = Math.max(MIN_ACTUAL_MM, Math.abs(actualMm));
             double predicted = Math.abs(predictedMm);
             double suggested = Math.round(speedMmS * speedMmS / (2.0 * actual) / 10.0) * 10.0;
@@ -796,8 +807,8 @@ public abstract class KodiTuner extends LinearOpMode {
             if (Math.abs(other) > Math.abs(got) * 2) {
                 if (expected == 'y' && Math.abs(other) > 0) {
                     return new Result(false, "Pushing forward changed X (" + fmt(dx) + " mm) instead of Y. "
-                            + "Your localization has forward = X. Use .pinpointForwardIsX(true) for a Pinpoint, "
-                            + "or swap the two dead wheels.");
+                        + "Your localization has forward = X. For a Pinpoint, flip .pinpointForwardIsX(...) (it defaults to true, "
+                            + "so set false if the Pinpoint is mounted with its +X pointing right); for two dead wheels, swap the two encoders.");
                 }
                 return new Result(false, "Sliding right changed " + otherAxis + " instead of " + gotAxis
                         + " (" + fmt(dx) + ", " + fmt(dy) + "). The axes are swapped: check the pod ports/offsets.");
@@ -812,10 +823,9 @@ public abstract class KodiTuner extends LinearOpMode {
             }
             return new Result(true, direction + " = +" + gotAxis + " (" + fmt(got) + " mm)  OK");
         }
-
         public static Result counterClockwise(double beforeDeg, double afterDeg) {
             double d = MathUtil.angleDiffDeg(afterDeg, beforeDeg);
-            if (Math.abs(d) < MIN_TURN_DEG) {
+            if (!(Math.abs(d) >= MIN_TURN_DEG)) {
                 return new Result(false, "Heading barely changed (" + fmt(d) + " deg): check the IMU / Pinpoint.");
             }
             if (d < 0) {
@@ -829,5 +839,7 @@ public abstract class KodiTuner extends LinearOpMode {
         private static String fmt(double v) {
             return String.format("%.0f", v);
         }
+
     }
+
 }

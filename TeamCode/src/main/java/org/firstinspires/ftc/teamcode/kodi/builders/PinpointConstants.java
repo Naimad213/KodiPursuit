@@ -5,32 +5,33 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 
 /**
  * A goBILDA Pinpoint as one chainable object. Distances are in millimetres:
- * {@code strafePodX} and {@code forwardPodY} are the offsets of the two pods from the robot's centre of rotation exactly
- * as the goBILDA Pinpoint documentation defines them (they are the two numbers the driver's {@code setOffsets} takes).
- * The defaults are the device name "pinpoint", the 4-bar pods, both encoders counting forward and offsets of 0;
- * {@code forwardIsX(true)} is for a Pinpoint mounted so that its own X axis points to the front of the robot. Hand it to
- * {@code KodiRobot.Builder.localizer(...)}.
+ * {@code forwardPodX} is the sideways offset of the forward (X) pod from the robot's centre of rotation (positive =
+ * left, negative = right, matching {@code GoBildaPinpointDriver.setOffsets}) and {@code strafePodY} is the forward/back
+ * offset of the strafe (Y) pod (positive = forward, negative = back). The defaults are the device name "pinpoint", the
+ * 4-bar pods, both encoders counting forward, offsets of 0, and {@code forwardIsX(true)} (Pinpoint mounted with its +X
+ * axis pointing to the front of the robot; set {@code false} only if mounted rotated 90 degrees with +X pointing right).
+ * Hand it to {@code KodiRobot.Builder.localizer(...)}.
  */
 public final class PinpointConstants {
     public String name = "pinpoint";
-   public double strafePodXMm, forwardPodYMm;
+    public double forwardPodXMm, strafePodYMm;
     public GoBildaPinpointDriver.GoBildaOdometryPods pods = GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD;
     public GoBildaPinpointDriver.EncoderDirection forwardDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
     public GoBildaPinpointDriver.EncoderDirection strafeDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
-    public boolean forwardIsX = false;
+    public boolean forwardIsX = true;
 
     public PinpointConstants hardwareMapName(String configurationName) {
         name = configurationName;
         return this;
     }
 
-    public PinpointConstants strafePodX(double mm) {
-        strafePodXMm = mm;
+    public PinpointConstants forwardPodX(double mm) {
+        forwardPodXMm = mm;
         return this;
     }
 
-    public PinpointConstants forwardPodY(double mm) {
-        forwardPodYMm = mm;
+    public PinpointConstants strafePodY(double mm) {
+        strafePodYMm = mm;
         return this;
     }
 

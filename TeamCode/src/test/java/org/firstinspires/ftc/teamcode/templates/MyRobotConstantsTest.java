@@ -18,6 +18,7 @@ public class MyRobotConstantsTest {
         assertNotNull(MyRobot.driveConstants);
         assertNotNull(MyRobot.pinpointConstants);
         assertNotNull(MyRobot.twoWheelConstants);
+        assertTrue(MyRobot.pinpointConstants.forwardIsX);
     }
 
     @Test
@@ -25,6 +26,24 @@ public class MyRobotConstantsTest {
         KodiRobot r = new KodiRobot.Builder(null, null).drive(new DriveConstants()).build();
         assertFalse(r.isOk());
         assertTrue(r.getProblems().get(0).contains("DriveConstants"));
+    }
+
+    @Test
+    public void aMissingDrivetrainIsReportedEvenWhenAnotherNoteExists() {
+        KodiRobot r = new KodiRobot.Builder(null, null)
+                .localizer(new TwoWheelConstants().verticalEncoder("a").horizontalEncoder("b"))
+                .build();
+        boolean drivetrain = false;
+        for (String p : r.getProblems()) drivetrain |= p.contains("No drivetrain");
+        assertTrue(r.getProblems().toString(), drivetrain);
+    }
+
+    @Test
+    public void aMissingMotorNameIsReportedOnlyOnce() {
+        KodiRobot r = new KodiRobot.Builder(null, null).drive(new DriveConstants()).build();
+        int count = 0;
+        for (String p : r.getProblems()) if (p.contains("No drivetrain") || p.contains("DriveConstants")) count++;
+        assertTrue(r.getProblems().toString(), count == 1);
     }
 
     @Test

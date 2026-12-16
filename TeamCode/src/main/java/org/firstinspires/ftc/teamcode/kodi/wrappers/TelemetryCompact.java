@@ -240,7 +240,7 @@ public final class TelemetryCompact {
             sb.append(value < 0.0 ? "-Inf" : "Inf");
             return;
         }
-        int safeDecimals = decimals < 0 ? 0 : (decimals > MAX_DECIMALS ? MAX_DECIMALS : decimals);
+        int safeDecimals = decimals < 0 ? 0 : (Math.min(decimals, MAX_DECIMALS));
         long scale = POW10[safeDecimals];
         boolean neg = value < 0.0;
         double absVal = neg ? -value : value;

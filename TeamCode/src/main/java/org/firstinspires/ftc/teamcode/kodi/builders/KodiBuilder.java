@@ -42,7 +42,7 @@ public class KodiBuilder {
     private boolean driveConfigured = false;
     private boolean locConfigured = false;
     private String imuName = KodiIMU.DEFAULT_NAME;
-    private boolean pinpointForwardIsX = false;
+    private boolean pinpointForwardIsX = true;
     private double forwardPodXMM = 0, strafePodYMM = 0;
 
     public KodiBuilder(HardwareMap hw, Telemetry telemetry) {
@@ -94,13 +94,24 @@ public class KodiBuilder {
     }
 
     public KodiBuilder podOffsets(double forwardPodXMM, double strafePodYMM) {
+        if (!Double.isFinite(forwardPodXMM) || !Double.isFinite(strafePodYMM)) {
+            errors.add("podOffsets(...) requires finite numbers");
+            return this;
+        }
         this.forwardPodXMM = forwardPodXMM;
         this.strafePodYMM = strafePodYMM;
         return this;
     }
 
     public KodiBuilder imuName(String name) {
-        if (locConfigured) errors.add("imuName(...) must be called before with2WheelIMU(...); it was ignored");
+        if (locConfigured) {
+            errors.add("imuName(...) must be called before localization setup; it was ignored");
+            return this;
+        }
+        if (name == null || name.trim().isEmpty()) {
+            errors.add("imuName(...) must not be null or blank");
+            return this;
+        }
         this.imuName = name;
         return this;
     }
@@ -121,7 +132,10 @@ public class KodiBuilder {
     }
 
     public KodiBuilder withBudgeter(PowerBudgeter budgeter) {
-        if (driveConfigured) errors.add("withBudgeter(...) must be called before withMecanumMotors(...); it was ignored");
+        if (driveConfigured) {
+            errors.add("withBudgeter(...) must be called before withMecanumMotors(...); it was ignored");
+            return this;
+        }
         this.budgeter = budgeter;
         return this;
     }

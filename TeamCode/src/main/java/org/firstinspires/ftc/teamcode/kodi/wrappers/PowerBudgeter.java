@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
-import org.firstinspires.ftc.teamcode.kodi.math.MathUtil;
+
+
 
 /**
  * Three-tier priority battery power manager with voltage feedforward compensation,
@@ -58,16 +59,16 @@ public final class PowerBudgeter {
     /** Minimum auxiliary power scale during load shedding. */
     public static final double AUXILIARY_SHED_SCALE = 0.0;
 
-    private double voltageClampThreshold = VOLTAGE_CLAMP_THRESHOLD;
-    private double loadShedThreshold = LOAD_SHED_THRESHOLD;
-    private double recoveryVoltage = RECOVERY_VOLTAGE;
+    private volatile double voltageClampThreshold = VOLTAGE_CLAMP_THRESHOLD;
+    private volatile double loadShedThreshold = LOAD_SHED_THRESHOLD;
+    private volatile double recoveryVoltage = RECOVERY_VOLTAGE;
 
-    private double currentBatteryVoltage = NOMINAL_VOLTAGE;
-    private double voltageCompensationScale = 1.0;
-    private double drivetrainScale = 1.0;
-    private double auxiliaryScale = 1.0;
-    private boolean loadShedActive = false;
-    private boolean externalServoPowerInjector = true;
+    private volatile double currentBatteryVoltage = NOMINAL_VOLTAGE;
+    private volatile double voltageCompensationScale = 1.0;
+    private volatile double drivetrainScale = 1.0;
+    private volatile double auxiliaryScale = 1.0;
+    private volatile boolean loadShedActive = false;
+    private volatile boolean externalServoPowerInjector = true;
 
     /** Constructs a power budgeter initialized at nominal 12.0 V. */
     public PowerBudgeter() {
@@ -104,7 +105,7 @@ public final class PowerBudgeter {
      *
      * @param batteryVoltageVolts measured battery voltage in volts
      */
-    public void update(double batteryVoltageVolts) {
+    public synchronized void update(double batteryVoltageVolts) {
         double vBatt = (Double.isFinite(batteryVoltageVolts) && batteryVoltageVolts > 0.0)
                 ? batteryVoltageVolts
                 : NOMINAL_VOLTAGE;
@@ -127,13 +128,16 @@ public final class PowerBudgeter {
             this.auxiliaryScale = AUXILIARY_SHED_SCALE;
         } else if (vBatt < voltageClampThreshold) {
             double span = Math.max(1.0e-3, voltageClampThreshold - loadShedThreshold);
-            double ratio = MathUtil.clamp((vBatt - loadShedThreshold) / span, 0.0, 1.0);
+            double ratio = clamp((vBatt - loadShedThreshold) / span, 0.0, 1.0);
             this.drivetrainScale = DRIVETRAIN_MIN_SHED_SCALE + (1.0 - DRIVETRAIN_MIN_SHED_SCALE) * ratio;
             this.auxiliaryScale = 0.35 + 0.65 * ratio;
         } else {
             this.drivetrainScale = 1.0;
             this.auxiliaryScale = 1.0;
         }
+    }
+    public static double clamp(double value, double min, double max) {
+        return value < min ? min : (Math.min(value, max));
     }
 
     /**
@@ -143,7 +147,7 @@ public final class PowerBudgeter {
      * @param loadShedThresholdVolts voltage below which Tier-3 load shedding trips
      * @param recoveryVoltageVolts   voltage at or above which Tier-3 load shedding clears
      */
-    public void setThresholds(
+    public synchronized void setThresholds(
             double clampThresholdVolts,
             double loadShedThresholdVolts,
             double recoveryVoltageVolts) {
@@ -196,15 +200,15 @@ public final class PowerBudgeter {
             double dtSeconds,
             double nominalMaxSlewPerSec) {
 
-        double clampedReq = MathUtil.clamp(requestedPower, -1.0, 1.0);
+        double clampedReq = clamp(requestedPower, -1.0, 1.0);
         double scaledTarget;
 
         if (tier == PriorityTier.CRITICAL_BALLISTICS) {
-            scaledTarget = MathUtil.clamp(clampedReq * voltageCompensationScale, -1.0, 1.0);
+            scaledTarget = clamp(clampedReq * voltageCompensationScale, -1.0, 1.0);
         } else if (tier == PriorityTier.DRIVETRAIN) {
-            scaledTarget = MathUtil.clamp(clampedReq * drivetrainScale, -1.0, 1.0);
+            scaledTarget = clamp(clampedReq * drivetrainScale, -1.0, 1.0);
         } else {
-            scaledTarget = MathUtil.clamp(clampedReq * auxiliaryScale, -1.0, 1.0);
+            scaledTarget = clamp(clampedReq * auxiliaryScale, -1.0, 1.0);
         }
 
         // Immediate stop without slew delay when requested power is zero
@@ -227,7 +231,7 @@ public final class PowerBudgeter {
             }
         }
 
-        return MathUtil.clamp(scaledTarget, -1.0, 1.0);
+        return clamp(scaledTarget, -1.0, 1.0);
     }
 
     /**

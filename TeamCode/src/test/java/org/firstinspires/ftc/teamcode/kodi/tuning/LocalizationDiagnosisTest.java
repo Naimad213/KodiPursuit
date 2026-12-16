@@ -45,5 +45,6 @@ public class LocalizationDiagnosisTest {
         assertFalse(LocalizationDiagnosis.forward(Double.NaN, Double.NaN).ok);
         assertFalse(LocalizationDiagnosis.counterClockwise(100, 10).ok);
         assertFalse(LocalizationDiagnosis.counterClockwise(10, 20).ok);
+        assertFalse(LocalizationDiagnosis.counterClockwise(Double.NaN, Double.NaN).ok);
     }
 }

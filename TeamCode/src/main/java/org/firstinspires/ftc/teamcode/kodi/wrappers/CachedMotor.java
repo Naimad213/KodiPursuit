@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
-import org.firstinspires.ftc.teamcode.kodi.math.MathUtil;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -26,12 +25,12 @@ public final class CachedMotor {
     private final PowerBudgeter.PriorityTier priorityTier;
     private final PowerBudgeter powerBudgeter;
 
-    private double maxSlewRatePerSec;
-    private double targetPower = 0.0;
-    private double lastAppliedPower = 0.0;
-    private double lastWrittenPower = Double.NaN;
-    private long hardwareWriteCount = 0L;
-    private long deadbandSkipCount = 0L;
+    private volatile double maxSlewRatePerSec;
+    private volatile double targetPower = 0.0;
+    private volatile double lastAppliedPower = 0.0;
+    private volatile double lastWrittenPower = Double.NaN;
+    private volatile long hardwareWriteCount = 0L;
+    private volatile long deadbandSkipCount = 0L;
 
     /**
      * Constructs a cached motor wrapper with default unlimited nominal slew rate (slew-limited
@@ -64,7 +63,7 @@ public final class CachedMotor {
         this.motor = motor;
         this.priorityTier = (priorityTier != null) ? priorityTier : PowerBudgeter.PriorityTier.DRIVETRAIN;
         this.powerBudgeter = powerBudgeter;
-        this.maxSlewRatePerSec = Math.max(0.0, maxSlewRatePerSec);
+        this.maxSlewRatePerSec = Double.isFinite(maxSlewRatePerSec) ? Math.max(0.0, maxSlewRatePerSec) : 0.0;
     }
 
     /**
@@ -101,12 +100,15 @@ public final class CachedMotor {
      *
      * @param power desired normalized motor power
      */
-    public void setTargetPower(double power) {
+    public synchronized void setTargetPower(double power) {
         if (Double.isFinite(power)) {
-            this.targetPower = MathUtil.clamp(power, -1.0, 1.0);
+            this.targetPower = clamp(power, -1.0, 1.0);
         } else {
             this.targetPower = 0.0;
         }
+    }
+    public static double clamp(double value, double min, double max) {
+        return value < min ? min : (Math.min(value, max));
     }
 
     /**
@@ -133,7 +135,7 @@ public final class CachedMotor {
      * @param budgeter  power budgeter instance
      * @return {@code true} if a hardware write packet was issued; {@code false} if deduplicated
      */
-    public boolean flush(double dtSeconds, PowerBudgeter budgeter) {
+    public synchronized boolean flush(double dtSeconds, PowerBudgeter budgeter) {
         double applied;
         if (budgeter != null) {
             applied = budgeter.computeBudgetedPower(
@@ -207,7 +209,7 @@ public final class CachedMotor {
     }
 
     public void setMaxSlewRatePerSec(double maxSlewRatePerSec) {
-        this.maxSlewRatePerSec = Math.max(0.0, maxSlewRatePerSec);
+        this.maxSlewRatePerSec = Double.isFinite(maxSlewRatePerSec) ? Math.max(0.0, maxSlewRatePerSec) : 0.0;
     }
 
     public double getMaxSlewRatePerSec() {

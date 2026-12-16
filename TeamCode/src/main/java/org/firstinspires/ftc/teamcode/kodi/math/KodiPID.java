@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.kodi.math;
 
+
+
 import java.util.function.DoubleSupplier;
 
 /**

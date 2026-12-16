@@ -1,4 +1,9 @@
 # Project exclude paths
 /.gradle/
+/local.properties
+/build/
+/*/build/
+/.idea/caches/
+*.jks
 # Local-only project notes for Claude Code
 /CLAUDE.md

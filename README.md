@@ -70,8 +70,8 @@ public static DriveConstants driveConstants = new DriveConstants()
 
 public static PinpointConstants pinpointConstants = new PinpointConstants()
         .hardwareMapName("pinpoint")
-        .strafePodX(-84)                        // pod offsets in mm, see below
-        .forwardPodY(-168);
+        .forwardPodX(-84)                       // pod offsets in mm, see below
+        .strafePodY(-168);
 
 public static TwoWheelConstants twoWheelConstants = new TwoWheelConstants()
         .verticalEncoder("verticalEncoder")
@@ -96,14 +96,15 @@ background how to read the robot's position from whichever constants object you 
 
 ### Option A: goBILDA Pinpoint
 
-`strafePodX` and `forwardPodY` are where the pods sit relative to the point the robot turns around, exactly as in the
+`forwardPodX` (sideways offset of the forward pod, positive = left) and `strafePodY` (forward/back offset of the strafe pod, positive = forward) are where the pods sit relative to the point the robot turns around, exactly as in the
 goBILDA Pinpoint documentation (the two numbers its `setOffsets` takes): measure them in millimetres from the centre of
 the robot. The device name defaults to `pinpoint`, the pods to the goBILDA 4-bar pod and both encoder directions to
 forward; change them with `.hardwareMapName(...)`, `.encoderResolution(...)`, `.forwardEncoderDirection(...)` and
 `.strafeEncoderDirection(...)`.
 
-The Pinpoint's own axes are X forward / Y left. KodiPursuit uses X right / Y forward. If the localization check
-(tuner test 2) says the axes are swapped, add `.forwardIsX(true)` to the constants and it converts position **and** velocity.
+The Pinpoint's own axes are X forward / Y left, while KodiPursuit uses X right / Y forward, so `forwardIsX` defaults to
+`true` and converts position **and** velocity. If you mounted the Pinpoint rotated 90 degrees (+X pointing right) and tuner
+test 2 says the axes are swapped, set `.forwardIsX(false)` on the constants.
 
 ### Option B: two dead wheels + Control Hub IMU
 
@@ -165,7 +166,7 @@ tells you what to change, for example "Overshot by 120 mm: raise vBr or lower vV
 ## Step 5: Save your numbers
 
 **Every value starts at 0 on purpose.** Gearing, wheels and pulleys differ on every robot, so the library ships no
-numbers that could push your drivetrain harder than it should go. Until `vV`, `hV`, `rV`, `targetR`, `targetT`,
+numbers that could push your drivetrain harder than it should go. Until `vV`, `hV`, `rV`, their accelerations `vA`, `hA`, `rA`, `targetR`, `targetT`,
 `toleranceXY` and `toleranceR` are above 0 the follower refuses to drive: the path ends at once with the status
 `NOT_TUNED`, the wheels stay still, and the Driver Station says which values are missing. Set them in FTC Dashboard
 (`KodiConfig`) while you tune. Safe first values, to be raised one at a time: max powers (`vV hV rV`) 0.2, accelerations
@@ -550,10 +551,10 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visuali
 |---|---|---|
 | "Could not find the ... named 'x'" on telemetry | The name does not match the Robot Configuration | Fix the spelling or the configuration |
 | A wheel spins backwards in test 1 | Motor direction | Set that wheel's `reversed` to `true` in `DriveConstants` |
-| Pose X and Y swapped, or forward is X | Pinpoint axes | `.forwardIsX(true)` on the `PinpointConstants` |
+| Pose X and Y swapped, or forward is X | Pinpoint axes | `.forwardIsX(true)` (default) or `.forwardIsX(false)` on `PinpointConstants` |
 | Heading goes the wrong way (two wheels) | Control Hub orientation | Fix the logo / USB directions in `.hubOrientation(...)` |
 | Distance counts backwards | Encoder direction | `.encoderDirections(...)` on the `TwoWheelConstants` |
-| Pose drifts while turning in place | Pod offsets | Measure them and set `.strafePodX(...)` / `.forwardPodY(...)` / `.podOffsets(...)` |
+| Pose drifts while turning in place | Pod offsets | Measure them and set `.forwardPodX(...)` / `.strafePodY(...)` / `.podOffsets(...)` |
 | Overshoots the target | Brake distance too short | Raise `vBr` / `hBr` / `rBr`, or lower `vV` |
 | Cuts corners too much | Lookahead too long | Lower `targetR` |
 | `NOT TUNED: set ...` and the robot will not move | Pursuit values are still 0 | Set the listed values above 0 in Dashboard (`KodiConfig`), see Step 5 |

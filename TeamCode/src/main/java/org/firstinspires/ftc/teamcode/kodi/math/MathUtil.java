@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.kodi.math;
 
-import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
-
 /**
  * Zero-allocation mathematical utilities for angle wrapping, driver input shaping,
  * Schmitt-trigger hysteresis, Fritsch-Carlson Monotonic Piecewise-Cubic Hermite
@@ -29,11 +27,12 @@ public final class MathUtil {
      * @return equivalent angle in {@code [-pi, pi]}
      */
     public static double wrapAngleRad(double angleRad) {
+        if (!Double.isFinite(angleRad)) return 0.0;
         double wrapped = angleRad - TWO_PI * Math.floor((angleRad + Math.PI) / TWO_PI);
         if (wrapped <= -Math.PI && angleRad > 0.0) {
             return Math.PI;
         }
-        return wrapped;
+        return wrapped == 0.0 ? 0.0 : wrapped;
     }
 
     /**
@@ -55,11 +54,12 @@ public final class MathUtil {
      * @return equivalent angle in {@code [-180, 180]}
      */
     public static double wrapAngleDeg(double angleDeg) {
+        if (!Double.isFinite(angleDeg)) return 0.0;
         double wrapped = angleDeg - 360.0 * Math.floor((angleDeg + 180.0) / 360.0);
         if (wrapped <= -180.0 && angleDeg > 0.0) {
             return 180.0;
         }
-        return wrapped;
+        return wrapped == 0.0 ? 0.0 : wrapped;
     }
 
     /**
@@ -80,11 +80,12 @@ public final class MathUtil {
      * @return equivalent angle in {@code [0, 360)}
      */
     public static double normalizeDeg360(double angleDeg) {
+        if (!Double.isFinite(angleDeg)) return 0.0;
         double a = angleDeg % 360.0;
         if (a < 0.0) {
             a += 360.0;
         }
-        return a >= 360.0 ? 0.0 : a;
+        return (a >= 360.0 || a == 0.0) ? 0.0 : a;
     }
 
     /**
@@ -96,7 +97,9 @@ public final class MathUtil {
      * @return clamped value
      */
     public static double clamp(double value, double min, double max) {
-        return value < min ? min : (value > max ? max : value);
+        // NaN is deliberately passed through (not turned into min): with a symmetric range such as [-1, 1] a "safe"
+        // NaN replacement would be full reverse power. Callers that need a finite value use PursuitMath.finiteOr.
+        return value < min ? min : (Math.min(value, max));
     }
 
     /**
@@ -121,6 +124,9 @@ public final class MathUtil {
      * @return deadbanded and rescaled output
      */
     public static double deadband(double value, double threshold) {
+        if (!Double.isFinite(value) || !Double.isFinite(threshold)) {
+            return 0.0;
+        }
         double absVal = Math.abs(value);
         if (absVal <= threshold) {
             return 0.0;
