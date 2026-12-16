@@ -1,5 +1,7 @@
 # How the method chain works
 
+The README's section "How `goTo` and the pursuit work" is the full guide; this page is the short version.
+
 ```java
 follower.goTo(600, 0).goTo(600, 600, 90).execute();
 ```
@@ -10,11 +12,10 @@ follower.goTo(600, 0).goTo(600, 600, 90).execute();
 
 1. **Queue.** Each `goTo(...)` adds a waypoint to a list and returns the *same* follower object. That is the
    whole trick behind chaining: `a.goTo(1).goTo(2)` is just `a.goTo(1); a.goTo(2);` written on one line.
-   Points with a non-finite x or y are ignored (counted in `KodiPathing.getRejectedWaypoints()`).
+   Points with a non-finite x or y are ignored.
 2. **Start.** `execute()` takes the list (and empties it, so the next chain starts clean) and starts the
-   path on a background thread. It returns right away. `asCommand()` does the same thing but waits until a
-   `Scheduler` starts it, so you can place a path inside `sequence(...)`.
-3. **Follow.** About 100 times a second the thread reads the pose, picks a follow point, turns the error
+   path from a timer. It returns right away.
+3. **Follow.** About 100 times a second the timer reads the pose, picks a follow point, turns the error
    into motor power, and checks whether the waypoint was reached.
 
 ## What happens each 10 ms
@@ -35,7 +36,8 @@ follower.goTo(600, 0).goTo(600, 600, 90).execute();
 | `goTo(x, y)` | no | Pass-through waypoint, heading target unchanged |
 | `goTo(x, y, deg)` | no | Precision stop that also turns to `deg` |
 | `execute()` | no | Ignored while a path is running (the points you queued are dropped) |
-| `finished()` | no | True if not running (done, stopped, timed out) |
+| `busy()` / `finished()` | no | `busy()` is true while a path runs, `finished()` is its opposite |
+| `nearTarget(r)` | no | True when the robot is about to stop within `r` mm of the last waypoint |
 | `status()` | no | `FINISHED`, `TIMED_OUT`, `LOCALIZATION_LOST`, `KILLED`, ... |
 | `kill()` | briefly | Stops the path and the robot now |
 | `shutdown()` | briefly | `kill()` plus stops the odometry thread; call at the end of the OpMode |
