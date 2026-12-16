@@ -31,7 +31,7 @@ in the stock FTC project); the tuning values show up there.
 
 ```groovy
 dependencies {
-    implementation 'com.github.Naimad213:KodiPursuit:1.0.3'
+    implementation 'com.github.Naimad213:KodiPursuit:2.0.0'
 }
 ```
 

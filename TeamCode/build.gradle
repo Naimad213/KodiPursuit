@@ -61,7 +61,7 @@ afterEvaluate {
 
                 groupId = 'com.github.Naimad213' // Ex: com.github.GavrilaFanel
                 artifactId = 'KodiPursuit'             // Numele exact al repository-ului tău de pe GitHub
-                version = '1.0.3'
+                version = '2.0.0'
             }
         }
     }
