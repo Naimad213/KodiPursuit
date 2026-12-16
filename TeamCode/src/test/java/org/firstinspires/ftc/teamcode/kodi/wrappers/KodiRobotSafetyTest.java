@@ -36,6 +36,8 @@ public class KodiRobotSafetyTest {
         assertTrue(robot.isEmergencyStopped());
         assertEquals(0.0, motor.getPower(), 0);
         assertFalse(robot.update());
+        robot.follower().goTo(500, 0).execute();
+        assertFalse(robot.follower().busy());
         robot.shutdown();
         assertEquals(before, sub.computes);
     }

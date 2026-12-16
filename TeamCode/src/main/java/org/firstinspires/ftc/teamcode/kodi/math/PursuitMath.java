@@ -52,10 +52,13 @@ public final class PursuitMath {
     }
 
     public static void mecanumMix(double x, double y, double r, double[] out) {
-        double fl = y + x + r;
-        double bl = y - x + r;
-        double fr = y - x - r;
-        double br = y + x - r;
+        double sx = finiteOr(x, 0.0);
+        double sy = finiteOr(y, 0.0);
+        double sr = finiteOr(r, 0.0);
+        double fl = sy + sx + sr;
+        double bl = sy - sx + sr;
+        double fr = sy - sx - sr;
+        double br = sy + sx - sr;
         double denom = Math.max(1.0, Math.max(Math.abs(fl), Math.max(Math.abs(bl),
                 Math.max(Math.abs(fr), Math.abs(br)))));
         out[0] = fl / denom;

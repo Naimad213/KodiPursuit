@@ -37,5 +37,13 @@ public abstract class KodiPursuit {
 
     public abstract void kill();
 
+    /**
+     * Stops the path like {@code kill()} and makes every later {@code execute()} do nothing. Used by an emergency stop,
+     * so a step-by-step autonomous cannot start its next path afterwards. The default is a plain {@code kill()}.
+     */
+    public void lockout() {
+        kill();
+    }
+
     public abstract void shutdown();
 }

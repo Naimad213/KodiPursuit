@@ -1,11 +1,14 @@
 package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
+
+
 import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiLocalization;
 import org.firstinspires.ftc.teamcode.kodi.math.KF;
 import org.firstinspires.ftc.teamcode.kodi.math.MathUtil;
 import org.firstinspires.ftc.teamcode.kodi.math.MotionMath;
 import org.firstinspires.ftc.teamcode.kodi.math.OdometryMath;
 import org.firstinspires.ftc.teamcode.kodi.math.PursuitMath;
+import org.firstinspires.ftc.teamcode.kodi.math.VelocityEstimator;
 import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
 import org.firstinspires.ftc.teamcode.kodi.utils.KodiHardware;
 import org.firstinspires.ftc.teamcode.kodi.utils.MotionState;
@@ -48,36 +51,36 @@ public class KodiLocalizationHardware implements KodiLocalization {
     private static final long UPDATE_PERIOD_MS = 10;
     private static final int UNHEALTHY_TICK_DIVIDER = 10;
 
-    private DcMotorEx verticalEncoder, horizontalEncoder;
-    private boolean vReversed, hReversed;
-    private KodiIMU imu;
-    private GoBildaPinpointDriver pinpoint;
-    private Runnable preUpdate;
+    private volatile DcMotorEx verticalEncoder, horizontalEncoder;
+    private volatile boolean vReversed, hReversed;
+    private volatile KodiIMU imu;
+    private volatile GoBildaPinpointDriver pinpoint;
+    private volatile Runnable preUpdate;
 
-    private ScheduledThreadPoolExecutor updateExecutor;
-    private ScheduledFuture<?> updateTask;
+    private volatile ScheduledThreadPoolExecutor updateExecutor;
+    private volatile ScheduledFuture<?> updateTask;
     private int slowTicks;
     private volatile boolean kill = false;
     private volatile boolean ready = false;
     private volatile boolean healthy = true;
     private volatile String lastProblem = "";
     private final AtomicLong updateCount = new AtomicLong();
-    private boolean pinpointForwardIsX = false;
+    private volatile boolean pinpointForwardIsX = true;
     private int failures = 0;
 
-    private static final double MIN_VELOCITY_DT_SEC = 1e-3;
 
     private volatile MotionState motion = MotionState.still(new Point(0, 0, 0));
 
     private double filtVx = 0, filtVy = 0;
     private final KF kalmanVx = new KF(0, 0, 0), kalmanVy = new KF(0, 0, 0);
     private boolean kalmanSeeded;
-    private long lastMotionNs = 0;
+    private final VelocityEstimator velocity = new VelocityEstimator();
     private final PursuitParams motionParams = new PursuitParams();
     private final double[] conv = new double[2];
     private final double[] glideOut = new double[2];
 
-    private double lastV = 0, lastH = 0, lastHeading = 0;
+    private int lastVTicks = 0, lastHTicks = 0;
+    private double lastHeading = 0;
     private boolean twoWheelPrimed = false;
     private final double[] xy = new double[2];
     private volatile double forwardPodXMM = 0, strafePodYMM = 0;
@@ -151,12 +154,10 @@ public class KodiLocalizationHardware implements KodiLocalization {
         if (pinpoint != null) {
             pinpoint.update();
             GoBildaPinpointDriver.DeviceStatus st = pinpoint.getDeviceStatus();
-            if (st != GoBildaPinpointDriver.DeviceStatus.READY && !ready) {
+            if (st != GoBildaPinpointDriver.DeviceStatus.READY) {
                 lastProblem = "Pinpoint status: " + st;
+                if (ready) throw new IllegalStateException(lastProblem);
                 return;
-            }
-            if (st != GoBildaPinpointDriver.DeviceStatus.FAULT_BAD_READ && st.name().startsWith("FAULT_")) {
-                throw new IllegalStateException("Pinpoint reports " + st);
             }
             MotionMath.fieldFromPinpoint(pinpoint.getPosX(DistanceUnit.MM), pinpoint.getPosY(DistanceUnit.MM),
                     pinpointForwardIsX, conv);
@@ -166,47 +167,38 @@ public class KodiLocalizationHardware implements KodiLocalization {
             publish(x, y, pinpoint.getHeading(AngleUnit.DEGREES), conv[0], conv[1],
                     pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES));
         } else if (imu != null) {
-            if (!(KodiConfig.TICKS_PER_MM > 0)) {
+            double ticksPerMm = KodiConfig.TICKS_PER_MM;
+            if (!(Double.isFinite(ticksPerMm) && ticksPerMm > 0)) {
                 lastProblem = "KodiConfig.TICKS_PER_MM is 0: set it in FTC Dashboard (goBILDA 4-bar pod 19.894)";
                 return;
             }
             double heading = imu.getAbsoluteHeading();
-            double curV = verticalEncoder.getCurrentPosition() / KodiConfig.TICKS_PER_MM * (vReversed ? -1 : 1);
-            double curH = horizontalEncoder.getCurrentPosition() / KodiConfig.TICKS_PER_MM * (hReversed ? -1 : 1);
+            int curVTicks = verticalEncoder.getCurrentPosition() * (vReversed ? -1 : 1);
+            int curHTicks = horizontalEncoder.getCurrentPosition() * (hReversed ? -1 : 1);
 
             if (!twoWheelPrimed) {
-                lastV = curV;
-                lastH = curH;
+                lastVTicks = curVTicks;
+                lastHTicks = curHTicks;
                 lastHeading = heading;
                 twoWheelPrimed = true;
             }
             Point p = motion.pose;
             xy[0] = p.x;
             xy[1] = p.y;
-            OdometryMath.updatePose(xy, curV - lastV, curH - lastH, lastHeading, heading, forwardPodXMM, strafePodYMM);
-            lastV = curV;
-            lastH = curH;
+            double dForwardMm = (curVTicks - lastVTicks) / ticksPerMm;
+            double dStrafeMm = (curHTicks - lastHTicks) / ticksPerMm;
+            OdometryMath.updatePose(xy, dForwardMm, dStrafeMm, lastHeading, heading, forwardPodXMM, strafePodYMM);
+            lastVTicks = curVTicks;
+            lastHTicks = curHTicks;
             lastHeading = heading;
             publishFromPoseChange(xy[0], xy[1], heading);
         }
     }
 
     private void publishFromPoseChange(double x, double y, double headingDeg) {
-        long now = System.nanoTime();
-        double dt = (now - lastMotionNs) * 1e-9;
-        lastMotionNs = now;
-        MotionState prev = motion;
-        double vx = prev.vx, vy = prev.vy, w = prev.omega;
-        if (!ready) {
-            vx = 0;
-            vy = 0;
-            w = 0;
-        } else if (dt >= MIN_VELOCITY_DT_SEC) {
-            vx = (x - prev.pose.x) / dt;
-            vy = (y - prev.pose.y) / dt;
-            w = MathUtil.angleDiffDeg(headingDeg, prev.pose.theta) / dt;
-        }
-        publish(x, y, headingDeg, vx, vy, w);
+        if (!ready) velocity.reset();
+        velocity.update(System.nanoTime() * 1e-9, x, y, headingDeg);
+        publish(x, y, headingDeg, velocity.vx, velocity.vy, velocity.omega);
     }
 
     private void publish(double x, double y, double headingDeg, double rawVx, double rawVy, double omegaDeg) {
@@ -244,7 +236,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
     }
 
     @Override
-    public void startOdometry() {
+    public synchronized void startOdometry() {
         if (updateTask != null && !updateTask.isDone()) return;
         if (!isConfigured()) {
             healthy = false;
@@ -256,6 +248,9 @@ public class KodiLocalizationHardware implements KodiLocalization {
         failures = 0;
         healthy = true;
         slowTicks = 0;
+        twoWheelPrimed = false;
+        kalmanSeeded = false;
+        velocity.reset();
         updateExecutor = new ScheduledThreadPoolExecutor(1, r -> {
             Thread t = new Thread(r, "KodiOdometry");
             t.setDaemon(true);
@@ -278,7 +273,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
     }
 
     @Override
-    public void killLocalizationThread() {
+    public synchronized void killLocalizationThread() {
         kill = true;
         if (updateTask != null) updateTask.cancel(false);
         if (updateExecutor != null) updateExecutor.shutdownNow();
@@ -301,7 +296,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
 
     @Override
     public boolean isHealthy() {
-        return healthy && (updateTask == null || !updateTask.isDone() || kill);
+        return healthy && !kill && (updateTask == null || !updateTask.isDone());
     }
 
     public String getLastProblem() {

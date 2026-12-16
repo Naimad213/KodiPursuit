@@ -42,11 +42,12 @@ public class KodiPathing extends KodiPursuit {
     private final Object lock = new Object();
     private final List<Point> queue = new ArrayList<>();
 
-    private ScheduledThreadPoolExecutor executor;
+    private volatile ScheduledThreadPoolExecutor executor;
     private ScheduledFuture<?> future;
     private final Object runLock = new Object();
     private volatile boolean running = false;
     private volatile boolean kill = false;
+    private volatile boolean lockedOut = false;
     private final AtomicInteger rejectedWaypoints = new AtomicInteger();
     private volatile String lastError = "";
 
@@ -101,10 +102,16 @@ public class KodiPathing extends KodiPursuit {
     public KodiPursuit execute() {
         List<Point> path = takeQueue();
         synchronized (runLock) {
-            if (running) return this;
+            if (lockedOut || running) return this;
             startPath(path);
         }
         return this;
+    }
+
+    @Override
+    public void lockout() {
+        lockedOut = true;
+        kill();
     }
 
     private ScheduledThreadPoolExecutor executor() {
@@ -242,8 +249,8 @@ public class KodiPathing extends KodiPursuit {
     @Override
     public void kill() {
         kill = true;
-        controller.abort(PathStatus.KILLED);
         synchronized (runLock) {
+            controller.abort(PathStatus.KILLED);
             try {
                 drive.stop();
             } catch (Throwable e) {
@@ -257,6 +264,7 @@ public class KodiPathing extends KodiPursuit {
 
     @Override
     public void shutdown() {
+        lockedOut = true;
         kill();
         ScheduledThreadPoolExecutor ex = executor;
         if (ex != null) ex.shutdownNow();

@@ -7,6 +7,8 @@ import com.qualcomm.robotcore.eventloop.opmode.OpModeManagerImpl;
 import com.qualcomm.robotcore.eventloop.opmode.OpModeManagerNotifier;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
+import java.util.concurrent.atomic.AtomicReference;
+
 /**
  * A safety net that asks the FTC SDK to tell the robot when the OpMode ends, whatever the reason: the Stop button on
  * the Driver Station, a lost connection, or an exception that skipped the {@code shutdown()} call. It then runs the
@@ -17,7 +19,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
  */
 public final class OpModeGuard implements OpModeManagerNotifier.Notifications {
     private final Runnable quietShutdown;
-    private OpModeManagerImpl manager;
+    private final AtomicReference<OpModeManagerImpl> manager = new AtomicReference<>();
 
     private OpModeGuard(Runnable quietShutdown) {
         this.quietShutdown = quietShutdown;
@@ -29,7 +31,7 @@ public final class OpModeGuard implements OpModeManagerNotifier.Notifications {
             OpModeManagerImpl m = OpModeManagerImpl.getOpModeManagerOfActivity((Activity) hardwareMap.appContext);
             if (m == null) return null;
             OpModeGuard guard = new OpModeGuard(quietShutdown);
-            guard.manager = m;
+            guard.manager.set(m);
             m.registerListener(guard);
             return guard;
         } catch (Throwable t) {
@@ -38,13 +40,11 @@ public final class OpModeGuard implements OpModeManagerNotifier.Notifications {
     }
 
     void detach() {
-        OpModeManagerImpl m = manager;
-        manager = null;
+        OpModeManagerImpl m = manager.getAndSet(null);
         if (m == null) return;
         try {
             m.unregisterListener(this);
         } catch (Throwable ignored) {
-            manager = null;
         }
     }
 

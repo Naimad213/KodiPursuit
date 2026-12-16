@@ -3,8 +3,7 @@
 A pure-pursuit path follower for FTC robots, built to be easy to read and quick to tune. You describe your
 hardware once, run **one** tuner OpMode, and drive. It works with a mecanum drivetrain and either a
 **goBILDA Pinpoint** or **two dead wheels + the Control Hub IMU**. It also runs your mechanisms alongside the
-path (subsystems, one scheduler, plain `switch` and `if` for the steps), so an autonomous is one readable file. Nothing in it
-sleeps: the follower and the odometry run from timers, and your OpMode loops never call `sleep()`. Built on FTC SDK 12.
+path (subsystems, one scheduler, plain `switch` and `if` for the steps), so an autonomous is one readable file. 
 
 > **Units everywhere: millimetres and degrees.** Heading is counter-clockwise positive, 0 to 360.
 > At heading 0: **+X is the robot's right, +Y is forward.** The robot starts an OpMode at (0, 0) facing 0.
@@ -31,7 +30,7 @@ in the stock FTC project); the tuning values show up there.
 
 ```groovy
 dependencies {
-    implementation 'com.github.Naimad213:KodiPursuit:1.0.3'
+    implementation 'com.github.Naimad213:KodiPursuit:2.0.0'
 }
 ```
 
@@ -70,8 +69,8 @@ public static DriveConstants driveConstants = new DriveConstants()
 
 public static PinpointConstants pinpointConstants = new PinpointConstants()
         .hardwareMapName("pinpoint")
-        .strafePodX(-84)                        // pod offsets in mm, see below
-        .forwardPodY(-168);
+        .forwardPodX(-84)                       // pod offsets in mm, see below
+        .strafePodY(-168);
 
 public static TwoWheelConstants twoWheelConstants = new TwoWheelConstants()
         .verticalEncoder("verticalEncoder")
@@ -96,14 +95,15 @@ background how to read the robot's position from whichever constants object you 
 
 ### Option A: goBILDA Pinpoint
 
-`strafePodX` and `forwardPodY` are where the pods sit relative to the point the robot turns around, exactly as in the
+`forwardPodX` (sideways offset of the forward pod, positive = left) and `strafePodY` (forward/back offset of the strafe pod, positive = forward) are where the pods sit relative to the point the robot turns around, exactly as in the
 goBILDA Pinpoint documentation (the two numbers its `setOffsets` takes): measure them in millimetres from the centre of
 the robot. The device name defaults to `pinpoint`, the pods to the goBILDA 4-bar pod and both encoder directions to
 forward; change them with `.hardwareMapName(...)`, `.encoderResolution(...)`, `.forwardEncoderDirection(...)` and
 `.strafeEncoderDirection(...)`.
 
-The Pinpoint's own axes are X forward / Y left. KodiPursuit uses X right / Y forward. If the localization check
-(tuner test 2) says the axes are swapped, add `.forwardIsX(true)` to the constants and it converts position **and** velocity.
+The Pinpoint's own axes are X forward / Y left, while KodiPursuit uses X right / Y forward, so `forwardIsX` defaults to
+`true` and converts position **and** velocity. If you mounted the Pinpoint rotated 90 degrees (+X pointing right) and tuner
+test 2 says the axes are swapped, set `.forwardIsX(false)` on the constants.
 
 ### Option B: two dead wheels + Control Hub IMU
 
@@ -165,7 +165,7 @@ tells you what to change, for example "Overshot by 120 mm: raise vBr or lower vV
 ## Step 5: Save your numbers
 
 **Every value starts at 0 on purpose.** Gearing, wheels and pulleys differ on every robot, so the library ships no
-numbers that could push your drivetrain harder than it should go. Until `vV`, `hV`, `rV`, `targetR`, `targetT`,
+numbers that could push your drivetrain harder than it should go. Until `vV`, `hV`, `rV`, their accelerations `vA`, `hA`, `rA`, `targetR`, `targetT`,
 `toleranceXY` and `toleranceR` are above 0 the follower refuses to drive: the path ends at once with the status
 `NOT_TUNED`, the wheels stay still, and the Driver Station says which values are missing. Set them in FTC Dashboard
 (`KodiConfig`) while you tune. Safe first values, to be raised one at a time: max powers (`vV hV rV`) 0.2, accelerations
@@ -478,7 +478,7 @@ if (robot.telemetryDue()) {                  // true about every 100 ms, false o
 }
 ```
 
-How it works, in words:
+How it works:
 
 - **The window.** `telemetryDue()` compares the clock with the last time a frame was sent and returns `true` only when
   at least 100 ms have passed (the interval can be changed but never below 50 ms). On a 100 Hz loop that is about one
@@ -521,8 +521,8 @@ see the effect live. It filters velocity only, never the pose, so paths are driv
 
 If you add [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) to your robot app, KodiPursuit feeds it by
 itself: `robot.update()` sends the robot's pose from the start (millimetres and degrees), its raw and filtered speed and
-the path status about 40 times a second, and lets the app edit your `@Config` values. You write no visualiser code. It
-shows `KodiConfig` and `RobotConfig` in its Config tab. Tell it where the robot starts on the field with one optional
+the path status about 40 times a second, and lets the app edit your `@Config` values.
+It shows `KodiConfig` and `RobotConfig` in its Config tab. Tell it where the robot starts on the field with one optional
 line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visualiser installed nothing happens.
 
 ## What it protects you from
@@ -550,10 +550,10 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visuali
 |---|---|---|
 | "Could not find the ... named 'x'" on telemetry | The name does not match the Robot Configuration | Fix the spelling or the configuration |
 | A wheel spins backwards in test 1 | Motor direction | Set that wheel's `reversed` to `true` in `DriveConstants` |
-| Pose X and Y swapped, or forward is X | Pinpoint axes | `.forwardIsX(true)` on the `PinpointConstants` |
+| Pose X and Y swapped, or forward is X | Pinpoint axes | `.forwardIsX(true)` (default) or `.forwardIsX(false)` on `PinpointConstants` |
 | Heading goes the wrong way (two wheels) | Control Hub orientation | Fix the logo / USB directions in `.hubOrientation(...)` |
 | Distance counts backwards | Encoder direction | `.encoderDirections(...)` on the `TwoWheelConstants` |
-| Pose drifts while turning in place | Pod offsets | Measure them and set `.strafePodX(...)` / `.forwardPodY(...)` / `.podOffsets(...)` |
+| Pose drifts while turning in place | Pod offsets | Measure them and set `.forwardPodX(...)` / `.strafePodY(...)` / `.podOffsets(...)` |
 | Overshoots the target | Brake distance too short | Raise `vBr` / `hBr` / `rBr`, or lower `vV` |
 | Cuts corners too much | Lookahead too long | Lower `targetR` |
 | `NOT TUNED: set ...` and the robot will not move | Pursuit values are still 0 | Set the listed values above 0 in Dashboard (`KodiConfig`), see Step 5 |
@@ -584,7 +584,7 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visuali
   `robot.emergencyStop()`. The robot now also shuts itself down when the SDK reports that the OpMode ended.
 - **Removed:** the stand-alone `motorTest` OpMode; tuner test 1 does the same job.
 
-## Developing
+## Dev
 
 ```bash
 ./gradlew :TeamCode:assembleDebug                      # compile the library
@@ -614,10 +614,11 @@ The classes that talk to real hardware (the odometry timer, the drive, the IMU) 
 tuner test 8 (self-check). The examples you copy are in `templates/`. The original FTC SDK readme is kept in
 [doc/FTC_SDK_README.md](doc/FTC_SDK_README.md).
 
-## Credits
+## Acknowledgments & Credits
 
+* **Pure Pursuit Foundation:** Inspired by and adapted from the Pure Pursuit architecture developed by **Soiu Cristian-Ionuț** ([@xKristee29](https://github.com/xKristee29)) in [KodiFTC2025-2026](https://github.com/xKristee29/KodiFTC2025-2026).
 - **Pedro Pathing** inspired the tuning style (one OpMode with a menu of tests that tells you what to change) and the
   idea of declaring your drivetrain and localizer once as plain constants objects. No Pedro code is used.
 - **goBILDA** for the Pinpoint odometry computer; the library uses the driver that ships with the FTC SDK.
 - The write-cached motors, battery power budgeting, hub management, telemetry gate, scheduler and Kalman filter come
-  from the owner's own `ftclib`.
+  from UrsacheMihai from FTC TEAM KODIKAS ROBOTICS #24032.

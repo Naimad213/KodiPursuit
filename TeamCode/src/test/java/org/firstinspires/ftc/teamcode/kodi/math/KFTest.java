@@ -69,6 +69,15 @@ public class KFTest {
     }
 
     @Test
+    public void zeroProcessAndMeasurementNoiseDoesNotLatchNaN() {
+        KF kf = new KF(0.0, 0.0, 0.0);
+        assertEquals(42.0, kf.update(42.0), 1e-9);
+        assertEquals(100.0, kf.update(100.0), 1e-9);
+        assertTrue(Double.isFinite(kf.update(Double.NaN)));
+        assertEquals(100.0, kf.update(Double.NaN), 1e-9);
+    }
+
+    @Test
     public void staysFiniteOnALongRun() {
         KF kf = new KF(0.1, 1.0, 0.0);
         double v = 0;

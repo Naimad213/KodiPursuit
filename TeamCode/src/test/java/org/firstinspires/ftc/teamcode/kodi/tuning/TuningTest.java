@@ -64,6 +64,16 @@ public class TuningTest {
         assertTrue(TuningAdvice.advise(TuningAdvice.Kind.FORWARD, PathStatus.LOCALIZATION_LOST, m, p).get(0).contains("LOCALIZATION"));
         m.record(new Point(1000, 5, 0), 1.0);
         assertTrue(TuningAdvice.advise(TuningAdvice.Kind.FORWARD, PathStatus.FINISHED, m, p).get(0).contains("Looks good"));
+        assertTrue(TuningAdvice.advise(TuningAdvice.Kind.FORWARD, PathStatus.NOT_TUNED, m, p).get(0).contains("NOT TUNED"));
+    }
+
+    @Test
+    public void nonFinitePoseDoesNotPoisonMetrics() {
+        PathMetrics m = new PathMetrics(new Point(0, 0, 0), 1000, 0, Double.NaN);
+        m.record(new Point(1050, 10, 0), 1.0);
+        m.record(new Point(Double.NaN, 0, 0), 1.5);
+        assertEquals(50, m.getMaxOvershootMm(), 1e-9);
+        assertEquals(10, m.getMaxCrossTrackMm(), 1e-9);
     }
 
     @Test

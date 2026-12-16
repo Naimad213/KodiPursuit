@@ -13,10 +13,22 @@ public class MotionMathTest {
     private static final double FWD = 2000, STR = 3000;
 
     @Test
-    public void glideWithZeroDecelDoesNotBlowUp() {
+    public void aNonFinitePoseIsNotHiddenByTheGlide() {
+        double[] o = new double[2];
+        MotionMath.glide(Double.NaN, 5, 0, 100, 100, FWD, STR, o);
+        assertTrue(Double.isNaN(o[0]));
+        assertEquals(5 + 100.0 * 100.0 / (2 * FWD), o[1], 1e-9);
+    }
+
+    @Test
+    public void glideWithZeroDecelReturnsCurrentPose() {
         double[] out = new double[2];
-        MotionMath.glide(0, 0, 0, 800, 800, 0.0, 0.0, out);
-        assertTrue(Double.isFinite(out[0]) && Double.isFinite(out[1]));
+        MotionMath.glide(12, -34, 0, 800, 800, 0.0, 0.0, out);
+        assertEquals(12, out[0], 1e-12);
+        assertEquals(-34, out[1], 1e-12);
+        MotionMath.glide(12, -34, 45, 800, 800, -500.0, -500.0, out);
+        assertEquals(12, out[0], 1e-12);
+        assertEquals(-34, out[1], 1e-12);
     }
 
     @Test
@@ -100,6 +112,16 @@ public class MotionMathTest {
         double[] o = new double[2];
         MotionMath.glide(0, 0, 0, 0, 1300, a, STR, o);
         assertEquals(pos, o[1], 1.0);
+    }
+
+    @Test
+    public void mecanumMixTurnsNonFiniteInputIntoNoPower() {
+        double[] w = new double[4];
+        PursuitMath.mecanumMix(Double.NaN, 1.0, Double.POSITIVE_INFINITY, w);
+        for (double p : w) assertTrue(Double.isFinite(p) && Math.abs(p) <= 1.0);
+        assertEquals(1.0, w[0], 1e-12);
+        PursuitMath.mecanumMix(Double.NaN, Double.NaN, Double.NaN, w);
+        for (double p : w) assertEquals(0.0, p, 0.0);
     }
 
     @Test

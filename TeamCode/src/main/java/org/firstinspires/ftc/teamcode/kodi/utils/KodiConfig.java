@@ -14,25 +14,25 @@ import com.acmerobotics.dashboard.config.Config;
  */
 @Config
 public class KodiConfig {
-    public static double TICKS_PER_MM = 0;
+    public static volatile double TICKS_PER_MM = 0;
 
     private static final PursuitParams D = new PursuitParams();
 
-    public static double targetR = D.targetR;
-    public static double targetT = D.targetT;
+    public static volatile double targetR = D.targetR;
+    public static volatile double targetT = D.targetT;
 
-    public static double hV = D.hV, hA = D.hA, hBr = D.hBr;
-    public static double vV = D.vV, vA = D.vA, vBr = D.vBr;
-    public static double rV = D.rV, rA = D.rA, rBr = D.rBr;
+    public static volatile double hV = D.hV, hA = D.hA, hBr = D.hBr;
+    public static volatile double vV = D.vV, vA = D.vA, vBr = D.vBr;
+    public static volatile double rV = D.rV, rA = D.rA, rBr = D.rBr;
 
-    public static double toleranceXY = D.toleranceXY;
-    public static double toleranceR = D.toleranceR;
+    public static volatile double toleranceXY = D.toleranceXY;
+    public static volatile double toleranceR = D.toleranceR;
 
-    public static double timeoutSec = D.timeoutSec;
+    public static volatile double timeoutSec = D.timeoutSec;
 
-    public static double kalmanQ = D.kalmanQ, kalmanR = D.kalmanR;
-    public static double glideDecelFwd = D.glideDecelFwd;
-    public static double glideDecelStrafe = D.glideDecelStrafe;
+    public static volatile double kalmanQ = D.kalmanQ, kalmanR = D.kalmanR;
+    public static volatile double glideDecelFwd = D.glideDecelFwd;
+    public static volatile double glideDecelStrafe = D.glideDecelStrafe;
 
     public static void setPursuitConstants(double new_hV, double new_hA, double new_hBr,
                                            double new_vV, double new_vA, double new_vBr,
@@ -53,6 +53,7 @@ public class KodiConfig {
     }
 
     public static PursuitParams fill(PursuitParams out) {
+        if (out == null) return new PursuitParams();
         out.targetR = targetR; out.targetT = targetT;
         out.hV = hV; out.hA = hA; out.hBr = hBr;
         out.vV = vV; out.vA = vA; out.vBr = vBr;

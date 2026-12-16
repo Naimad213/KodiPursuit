@@ -9,6 +9,11 @@ import java.util.List;
 import java.util.function.DoubleSupplier;
 
 /**
+ * Pure Pursuit path-following implementation.
+ * * Foundational concept and reference implementation adapted from:
+ * Soiu Cristian-Ionuț (@xKristee29)
+ * Repository: https://github.com/xKristee29/KodiFTC2025-2026
+
  * The pursuit brain as a plain stepping state machine: feed it the current pose, get back the field-frame power to
  * apply. It owns no threads and touches no hardware, so the same object runs from {@link KodiPathing}'s thread, from a
  * command scheduler, or from a JVM test with a fake clock. Units: millimetres and degrees. {@code start} begins a path
@@ -73,23 +78,27 @@ public final class PursuitController {
 
     public void start(List<Point> waypoints, Point startPose, PursuitParams p) {
         path.clear();
-        notTunedReason = p.missing();
+        finalTarget = null;
+        lastGood = null;
+        badPoses = 0;
+        index = 0;
+        out.zero();
+        PursuitParams params = p != null ? p : new PursuitParams();
+        notTunedReason = params.missing();
         if (!notTunedReason.isEmpty()) {
-            out.zero();
             status = PathStatus.NOT_TUNED;
             return;
         }
-        for (Point w : waypoints) {
-            if (w != null && w.hasFinitePosition()) path.add(w);
+        if (waypoints != null) {
+            for (Point w : waypoints) {
+                if (w != null && w.hasFinitePosition()) path.add(w);
+            }
         }
         finalTarget = path.isEmpty() ? null : path.get(path.size() - 1);
         lastGood = (startPose != null && startPose.isFinite()) ? startPose : null;
-        badPoses = 0;
-        index = 0;
-        pidH = new KodiPID(p.hA, p.hV, p.hBr, clock);
-        pidV = new KodiPID(p.vA, p.vV, p.vBr, clock);
-        pidR = new KodiPID(p.rA, p.rV, p.rBr, clock);
-        out.zero();
+        pidH = new KodiPID(params.hA, params.hV, params.hBr, clock);
+        pidV = new KodiPID(params.vA, params.vV, params.vBr, clock);
+        pidR = new KodiPID(params.rA, params.rV, params.rBr, clock);
 
         if (path.isEmpty() || lastGood == null) {
             status = path.isEmpty() ? PathStatus.FINISHED : PathStatus.LOCALIZATION_LOST;
@@ -104,7 +113,7 @@ public final class PursuitController {
 
     private void enterWaypoint() {
         Point t = path.get(index);
-        if (!Double.isNaN(t.theta)) currentTargetTheta = MathUtil.normalizeDeg360(t.theta);
+        if (Double.isFinite(t.theta)) currentTargetTheta = MathUtil.normalizeDeg360(t.theta);
         waypointStart = clock.getAsDouble();
         out.index = index;
     }
@@ -126,6 +135,12 @@ public final class PursuitController {
     }
 
     public void reset() {
+        path.clear();
+        finalTarget = null;
+        lastGood = null;
+        notTunedReason = "";
+        badPoses = 0;
+        index = 0;
         status = PathStatus.IDLE;
         out.zero();
     }
@@ -140,6 +155,9 @@ public final class PursuitController {
             out.zero();
             return out;
         }
+        if (p == null) {
+            return end(PathStatus.NOT_TUNED);
+        }
 
         if (pose != null && pose.isFinite()) {
             lastGood = pose;
@@ -149,7 +167,7 @@ public final class PursuitController {
         }
         Point cur = lastGood;
 
-        if (p.timeoutSec > 0 && clock.getAsDouble() - waypointStart > p.timeoutSec) {
+        if (Double.isFinite(p.timeoutSec) && p.timeoutSec > 0 && clock.getAsDouble() - waypointStart > p.timeoutSec) {
             return end(PathStatus.TIMED_OUT);
         }
 
@@ -176,15 +194,18 @@ public final class PursuitController {
 
         boolean last = index == path.size() - 1;
         boolean reached;
-        if (last || !Double.isNaN(target.theta)) {
-            reached = dist <= p.toleranceXY && Math.abs(errTheta) <= p.toleranceR;
+        double tolXY = Double.isFinite(p.toleranceXY) && p.toleranceXY > 0 ? p.toleranceXY : 0.0;
+        double tolR = Double.isFinite(p.toleranceR) && p.toleranceR > 0 ? p.toleranceR : 0.0;
+        double lookaheadR = Math.max(PursuitMath.MIN_LOOKAHEAD_MM, PursuitMath.finiteOr(p.targetR, PursuitMath.MIN_LOOKAHEAD_MM));
+        if (last || Double.isFinite(target.theta)) {
+            reached = dist <= tolXY && Math.abs(errTheta) <= tolR;
             if (reached) {
                 pidH.resetSpeed();
                 pidV.resetSpeed();
                 pidR.resetSpeed();
             }
         } else {
-            reached = dist < p.targetR;
+            reached = dist < lookaheadR;
         }
 
         if (reached) {

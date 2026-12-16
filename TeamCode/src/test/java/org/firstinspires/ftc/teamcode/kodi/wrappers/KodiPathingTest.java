@@ -150,4 +150,20 @@ public class KodiPathingTest {
         assertEquals(PathStatus.FINISHED, pathing.status());
         assertTrue(waitFor(() -> !timer.isAlive(), 4000));
     }
+
+    @Test
+    public void lockoutAndShutdownRefuseSubsequentExecute() {
+        pathing.lockout();
+        pathing.goTo(1000, 0).execute();
+        pause(60);
+        assertEquals(0, drive.fieldCalls.get());
+        assertTrue(pathing.finished());
+
+        KodiPathing second = new KodiPathing(drive, null, new FakeLocalization());
+        second.shutdown();
+        second.goTo(1000, 0).execute();
+        pause(60);
+        assertEquals(0, drive.fieldCalls.get());
+        assertTrue(second.finished());
+    }
 }

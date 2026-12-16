@@ -125,6 +125,32 @@ public class SchedulerTest {
     }
 
     @Test
+    public void anErrorThrownByASubsystemIsIsolatedToo() {
+        s.registerSubsystem(new Subsystem() {
+            @Override public int subsystemId() { return 0; }
+            @Override public void writeActuators() { throw new AssertionError("fatal-ish"); }
+        });
+        s.registerSubsystem(new Probe(1, "ok"));
+        s.tick(0.01);
+        assertEquals(1, s.getErrorCount());
+        assertTrue(s.getLastError() instanceof AssertionError);
+        assertTrue(log.contains("ok:write"));
+    }
+
+    @Test
+    public void aNonFiniteDtIsTreatedAsZero() {
+        double[] seen = {-1};
+        s.registerSubsystem(new Subsystem() {
+            @Override public int subsystemId() { return 0; }
+            @Override public void compute(double dt) { seen[0] = dt; }
+        });
+        s.tick(Double.POSITIVE_INFINITY);
+        assertEquals(0.0, seen[0], 0);
+        s.tick(Double.NaN);
+        assertEquals(0.0, seen[0], 0);
+    }
+
+    @Test
     public void resetForgetsEverything() {
         s.registerSubsystem(new Probe(0, "a"));
         s.tick(0.01);

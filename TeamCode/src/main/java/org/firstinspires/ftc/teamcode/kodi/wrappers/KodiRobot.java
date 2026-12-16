@@ -54,12 +54,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class KodiRobot {
     private static final long UPDATE_PERIOD_NS = 5_000_000L;
+    private static final Point ZERO_POINT = new Point(0, 0, 0);
+    private static final MotionState ZERO_MOTION = MotionState.still(ZERO_POINT);
 
     private long lastUpdateNs = System.nanoTime() - UPDATE_PERIOD_NS;
     private final List<CachedMotor> madeMotors = new ArrayList<>();
     private final AtomicBoolean shutDown = new AtomicBoolean(false);
     private volatile boolean stopped = false;
-    private OpModeGuard guard;
+    private volatile OpModeGuard guard;
     private final VisualizerBridge visualizer = new VisualizerBridge();
     private final KodiPursuit follower;
     private final KodiMecanumDrive drive;
@@ -86,6 +88,9 @@ public final class KodiRobot {
         this.compactTelemetry = new TelemetryCompact(telemetry);
         this.hardwareMap = hardwareMap;
         this.problems = Collections.unmodifiableList(problems);
+    }
+
+    private void attachGuard() {
         this.guard = OpModeGuard.attach(hardwareMap, this::quietShutdown);
     }
 
@@ -110,11 +115,11 @@ public final class KodiRobot {
     }
 
     public Point pose() {
-        return localization != null ? localization.getLocAsPoint() : new Point(0, 0, 0);
+        return localization != null ? localization.getLocAsPoint() : ZERO_POINT;
     }
 
     public MotionState motion() {
-        return localization != null ? localization.getMotion() : MotionState.still(new Point(0, 0, 0));
+        return localization != null ? localization.getMotion() : ZERO_MOTION;
     }
 
     public Point predictedPose() {
@@ -200,7 +205,7 @@ public final class KodiRobot {
     }
 
     public boolean update() {
-        if (stopped) return false;
+        if (stopped || shutDown.get()) return false;
         long now = System.nanoTime();
         if (now - lastUpdateNs < UPDATE_PERIOD_NS) return false;
         lastUpdateNs = now;
@@ -252,18 +257,27 @@ public final class KodiRobot {
         follower.printTelemetry();
         telemetry.addData("Battery", "%.2f V%s", batteryVoltage(),
                 budgeter.isLoadShedActive() ? " (LOAD SHED)" : "");
+        for (int i = 0; i < subsystemProblems.size(); i++) {
+            telemetry.addData("Problem", subsystemProblems.get(i));
+        }
     }
 
+    /**
+     * The OpMode thread claims the shutdown first (an atomic flag, no lock, so it can never wait on the SDK thread that
+     * runs {@link OpModeGuard}), then lets the subsystems write their off state once, then tears everything down. Once
+     * claimed, the guard's own call and {@code update()} return at once, so nothing zeroes the motors while the
+     * subsystems are still writing.
+     */
     public void shutdown() {
-        if (shutDown.get()) return;
+        if (!shutDown.compareAndSet(false, true)) return;
         if (!stopped) scheduler.tick(0);
-        quietShutdown();
+        tearDown();
     }
 
     public void emergencyStop() {
         stopped = true;
         try {
-            follower.kill();
+            follower.lockout();
         } catch (RuntimeException ignored) {
         }
         try {
@@ -279,6 +293,10 @@ public final class KodiRobot {
 
     private void quietShutdown() {
         if (!shutDown.compareAndSet(false, true)) return;
+        tearDown();
+    }
+
+    private void tearDown() {
         OpModeGuard g = guard;
         guard = null;
         if (g != null) g.detach();
@@ -328,7 +346,7 @@ public final class KodiRobot {
         private GoBildaPinpointDriver.EncoderDirection ppXDir = GoBildaPinpointDriver.EncoderDirection.FORWARD;
         private GoBildaPinpointDriver.EncoderDirection ppYDir = GoBildaPinpointDriver.EncoderDirection.FORWARD;
         private GoBildaPinpointDriver.GoBildaOdometryPods pods = GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD;
-        private boolean ppForwardIsX = false;
+        private boolean ppForwardIsX = true;
 
         private String vEnc, hEnc;
         private boolean vEncRev, hEncRev;
@@ -341,6 +359,7 @@ public final class KodiRobot {
         private boolean hubManagement = true;
         private boolean lenient = true;
         private boolean hasStartPose = false;
+        private boolean driveNoted = false;
         private double startX, startY, startHeading;
         private final List<String> setupNotes = new ArrayList<>();
 
@@ -362,6 +381,7 @@ public final class KodiRobot {
         public Builder drive(DriveConstants d) {
             if (d.frontLeftName == null || d.frontRightName == null || d.backLeftName == null || d.backRightName == null) {
                 setupNotes.add("DriveConstants is missing a motor name: set frontLeft, frontRight, backLeft and backRight");
+                driveNoted = true;
             }
             mecanum(d.frontLeftName, d.frontRightName, d.backLeftName, d.backRightName);
             reverseMotors(d.frontLeftReversed, d.frontRightReversed, d.backLeftReversed, d.backRightReversed);
@@ -369,7 +389,7 @@ public final class KodiRobot {
         }
 
         public Builder localizer(PinpointConstants c) {
-            pinpoint(c.name, c.strafePodXMm, c.forwardPodYMm, c.pods, c.forwardDirection, c.strafeDirection);
+            pinpoint(c.name, c.forwardPodXMm, c.strafePodYMm, c.pods, c.forwardDirection, c.strafeDirection);
             pinpointForwardIsX(c.forwardIsX);
             return this;
         }
@@ -380,7 +400,6 @@ public final class KodiRobot {
             }
             if (c.logo == null || c.usb == null) {
                 setupNotes.add("TwoWheelConstants is missing hubOrientation(logoFacing, usbFacing)");
-                return this;
             }
             twoWheel(c.verticalName, c.horizontalName, c.logo, c.usb);
             encoderDirections(c.verticalReversed, c.horizontalReversed);
@@ -486,7 +505,7 @@ public final class KodiRobot {
             }
 
             if (fl == null || fr == null || bl == null || br == null) {
-                if (setupNotes.isEmpty()) problems.add("No drivetrain: call .drive(...) or .mecanum(frontLeft, frontRight, backLeft, backRight)");
+                if (!driveNoted) problems.add("No drivetrain: call .drive(...) or .mecanum(frontLeft, frontRight, backLeft, backRight)");
             } else {
                 b.withMecanumMotors(fl, fr, bl, br, flRev, frRev, blRev, brRev);
             }
@@ -517,6 +536,7 @@ public final class KodiRobot {
         }
 
         private KodiRobot withStart(KodiRobot robot) {
+            robot.attachGuard();
             if (hasStartPose) robot.visualizer.startAt(startX, startY, startHeading);
             return robot;
         }

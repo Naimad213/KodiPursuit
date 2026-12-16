@@ -6,8 +6,9 @@ package org.firstinspires.ftc.teamcode.kodi.math;
  * same as {@link PursuitMath} and {@link OdometryMath}. Velocity filtering is done by {@link KF}.
  * {@code glide} splits the field velocity into robot-frame
  * forward and sideways parts, stops each over {@code sign(v) * v^2 / (2 * decel)} (capped at {@link #MAX_GLIDE_MM} per
- * axis, with decel floored at {@link #MIN_DECEL}), and rotates the result back to the field, so the axes glide
- * independently and heading is not predicted. {@code fieldFromPinpoint} converts the Pinpoint's X-forward / Y-left pair
+ * axis, with a positive decel floored at {@link #MIN_DECEL}; a decel of 0 or less means "not set" and predicts no
+ * glide at all), and rotates the result back to the field, so the axes glide independently and heading is not
+ * predicted. A non-finite x or y is not hidden: it makes the prediction non-finite, which callers treat as unknown. {@code fieldFromPinpoint} converts the Pinpoint's X-forward / Y-left pair
  * to X-right / Y-forward.
  */
 public final class MotionMath {
@@ -30,7 +31,7 @@ public final class MotionMath {
     }
 
     public static double axisGlide(double v, double decel) {
-        if (!Double.isFinite(v) || !Double.isFinite(decel)) return 0.0;
+        if (!Double.isFinite(v) || !Double.isFinite(decel) || decel <= 0.0) return 0.0;
         double d = Math.max(MIN_DECEL, decel);
         return MathUtil.clamp(Math.signum(v) * v * v / (2.0 * d), -MAX_GLIDE_MM, MAX_GLIDE_MM);
     }
