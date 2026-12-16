@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
 import android.app.Activity;
 
@@ -15,7 +15,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
  * nothing) when there is no Android activity behind the hardware map, as in a unit test; {@code detach} removes the
  * listener and is safe to call twice.
  */
-final class OpModeGuard implements OpModeManagerNotifier.Notifications {
+public final class OpModeGuard implements OpModeManagerNotifier.Notifications {
     private final Runnable quietShutdown;
     private OpModeManagerImpl manager;
 

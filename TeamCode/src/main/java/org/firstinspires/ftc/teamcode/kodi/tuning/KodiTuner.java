@@ -1,5 +1,18 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.tuning;
 
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
+import org.firstinspires.ftc.teamcode.kodi.interfaces.Subsystem;
+import org.firstinspires.ftc.teamcode.kodi.math.KodiPID;
+import org.firstinspires.ftc.teamcode.kodi.math.MathUtil;
+import org.firstinspires.ftc.teamcode.kodi.math.PursuitMath;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
+import org.firstinspires.ftc.teamcode.kodi.utils.MotionState;
+import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
+import org.firstinspires.ftc.teamcode.kodi.utils.Point;
+import org.firstinspires.ftc.teamcode.kodi.utils.PursuitParams;
+import org.firstinspires.ftc.teamcode.kodi.utils.Scheduler;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.CachedMotor;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.ElapsedTime;

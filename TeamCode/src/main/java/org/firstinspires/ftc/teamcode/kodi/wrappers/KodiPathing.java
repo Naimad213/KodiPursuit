@@ -1,5 +1,14 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiDrive;
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiLocalization;
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
+import org.firstinspires.ftc.teamcode.kodi.math.PursuitController;
+import org.firstinspires.ftc.teamcode.kodi.math.PursuitMath;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
+import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
+import org.firstinspires.ftc.teamcode.kodi.utils.Point;
+import org.firstinspires.ftc.teamcode.kodi.utils.PursuitParams;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import java.util.ArrayList;
@@ -20,7 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * and keeps the message in {@code getLastError}. {@code busy()} is true while a path runs and {@code nearTarget(r)} is true
  * once the predicted stop point is within r mm of the path's last waypoint.
  */
-class KodiPathing extends KodiPursuit {
+public class KodiPathing extends KodiPursuit {
     private static final long LOCALIZATION_WAIT_MS = 2000;
     private static final long LOOP_PERIOD_MS = 10;
 

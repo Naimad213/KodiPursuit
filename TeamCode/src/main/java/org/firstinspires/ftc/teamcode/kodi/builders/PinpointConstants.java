@@ -1,5 +1,6 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.builders;
 
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 
 /**
@@ -11,12 +12,12 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
  * {@code KodiRobot.Builder.localizer(...)}.
  */
 public final class PinpointConstants {
-    String name = "pinpoint";
-    double strafePodXMm, forwardPodYMm;
-    GoBildaPinpointDriver.GoBildaOdometryPods pods = GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD;
-    GoBildaPinpointDriver.EncoderDirection forwardDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
-    GoBildaPinpointDriver.EncoderDirection strafeDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
-    boolean forwardIsX = false;
+    public String name = "pinpoint";
+   public double strafePodXMm, forwardPodYMm;
+    public GoBildaPinpointDriver.GoBildaOdometryPods pods = GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD;
+    public GoBildaPinpointDriver.EncoderDirection forwardDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
+    public GoBildaPinpointDriver.EncoderDirection strafeDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
+    public boolean forwardIsX = false;
 
     public PinpointConstants hardwareMapName(String configurationName) {
         name = configurationName;

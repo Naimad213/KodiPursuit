@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.utils;
 
 /**
  * An immutable snapshot of where the robot is, how fast it moves and where it will coast to a stop. Units:

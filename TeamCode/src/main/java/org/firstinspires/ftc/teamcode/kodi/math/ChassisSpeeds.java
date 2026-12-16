@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.math;
+
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
 
 /**
  * Mutable 2D planar velocity vector {@code (vx, vy, omega)}.
@@ -11,7 +13,7 @@ package org.firstinspires.ftc.teamcode.kodi;
  *
  * <p>Supports zero-allocation conversions between field-centric and robot-centric frames.</p>
  */
-final class ChassisSpeeds {
+public final class ChassisSpeeds {
     /** First planar component. */
     public double vx;
 

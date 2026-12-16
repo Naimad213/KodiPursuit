@@ -4,9 +4,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import org.firstinspires.ftc.teamcode.kodi.DriveConstants;
-import org.firstinspires.ftc.teamcode.kodi.KodiRobot;
-import org.firstinspires.ftc.teamcode.kodi.TwoWheelConstants;
+import org.firstinspires.ftc.teamcode.kodi.builders.DriveConstants;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
+import org.firstinspires.ftc.teamcode.kodi.builders.TwoWheelConstants;
 import org.junit.Test;
 
 /**

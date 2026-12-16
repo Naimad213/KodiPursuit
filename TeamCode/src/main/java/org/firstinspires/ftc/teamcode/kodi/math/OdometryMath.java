@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.math;
 
 /**
  * Pure dead-wheel integration maths (no FTC classes) so the frame conventions can be unit-tested. The robot frame is
@@ -6,7 +6,7 @@ package org.firstinspires.ftc.teamcode.kodi;
  * overload with pod offsets removes what a turn alone makes an off-centre pod feel (forward pod: sideways offset,
  * positive to the right; strafe pod: forward offset, positive to the front), so turning in place does not move the pose.
  */
-final class OdometryMath {
+public final class OdometryMath {
     private OdometryMath() {
     }
 

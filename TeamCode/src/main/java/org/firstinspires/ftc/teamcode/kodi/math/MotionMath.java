@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.math;
 
 /**
  * Velocity filtering and glide (coast-to-stop) prediction, with no FTC classes so it runs on a plain JVM. Units:
@@ -10,7 +10,7 @@ package org.firstinspires.ftc.teamcode.kodi;
  * independently and heading is not predicted. {@code fieldFromPinpoint} converts the Pinpoint's X-forward / Y-left pair
  * to X-right / Y-forward.
  */
-final class MotionMath {
+public final class MotionMath {
     private MotionMath() {
     }
 

@@ -1,5 +1,11 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiDrive;
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiLocalization;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
+import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
+import org.firstinspires.ftc.teamcode.kodi.utils.Point;
+import org.firstinspires.ftc.teamcode.kodi.utils.PursuitParams;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;

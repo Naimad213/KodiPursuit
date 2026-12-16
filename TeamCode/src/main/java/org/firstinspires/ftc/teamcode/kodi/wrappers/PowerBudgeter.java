@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
+
+import org.firstinspires.ftc.teamcode.kodi.math.MathUtil;
 
 /**
  * Three-tier priority battery power manager with voltage feedforward compensation,
@@ -17,7 +19,7 @@ package org.firstinspires.ftc.teamcode.kodi;
  *
  * <p>Allocation guarantee: {@code 0 bytes/tick}.</p>
  */
-final class PowerBudgeter {
+public final class PowerBudgeter {
 
     /** Hardware actuator priority tier. */
     public enum PriorityTier {

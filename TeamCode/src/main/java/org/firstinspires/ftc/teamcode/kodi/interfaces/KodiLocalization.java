@@ -1,5 +1,7 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.interfaces;
 
+import org.firstinspires.ftc.teamcode.kodi.utils.MotionState;
+import org.firstinspires.ftc.teamcode.kodi.utils.Point;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 /**
@@ -10,7 +12,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
  * {@code isReady} is true once a first valid pose exists, so a path never starts from a stale (0, 0, 0), and
  * {@code isHealthy} turns false when the thread dies or keeps failing, which makes the follower stop the motors.
  */
-interface KodiLocalization {
+public interface KodiLocalization {
     void startOdometry();
 
     void updateLocalization();

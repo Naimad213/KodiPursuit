@@ -1,5 +1,9 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.math;
 
+import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
+import org.firstinspires.ftc.teamcode.kodi.utils.Point;
+import org.firstinspires.ftc.teamcode.kodi.utils.PursuitParams;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiPathing;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.DoubleSupplier;
@@ -16,7 +20,7 @@ import java.util.function.DoubleSupplier;
  * reused every call: its power is in the field frame (rotate by its heading to get robot-frame power) and its rotation
  * is positive = clockwise, matching the drive.
  */
-final class PursuitController {
+public final class PursuitController {
     public static final class Output {
         public double x, y;
         public double r;

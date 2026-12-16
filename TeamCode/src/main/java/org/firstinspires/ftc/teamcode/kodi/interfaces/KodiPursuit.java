@@ -1,4 +1,7 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.interfaces;
+
+import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
 
 /**
  * The path follower. {@code goTo(x, y)} queues a waypoint in millimetres and keeps the heading target;
@@ -11,7 +14,7 @@ package org.firstinspires.ftc.teamcode.kodi;
  * stops the odometry timer (call it at the end of the OpMode).
  */
 public abstract class KodiPursuit {
-    KodiPursuit() {
+    public KodiPursuit() {
     }
 
     public abstract KodiPursuit goTo(double x, double y);

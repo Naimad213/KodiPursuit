@@ -1,6 +1,6 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.tuning;
 
-import org.firstinspires.ftc.teamcode.kodi.KodiTuner.GlideAdvice;
+import org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner.GlideAdvice;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 

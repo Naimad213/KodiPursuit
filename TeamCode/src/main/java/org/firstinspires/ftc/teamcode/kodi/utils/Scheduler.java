@@ -1,5 +1,6 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.utils;
 
+import org.firstinspires.ftc.teamcode.kodi.interfaces.Subsystem;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 
@@ -14,7 +15,7 @@ import java.util.function.DoubleSupplier;
  * subsystem or hook is recorded in {@link #getLastError()} / {@link #getErrorCount()} and everything else keeps
  * running.
  */
-final class Scheduler {
+public final class Scheduler {
     public static final int MAX_SUBSYSTEMS = 16;
 
     private final DoubleSupplier clock;

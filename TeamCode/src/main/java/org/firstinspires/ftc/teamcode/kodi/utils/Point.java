@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.utils;
 
 /**
  * A field pose / waypoint. Units are <b>millimetres</b> for {@code x}/{@code y} and <b>degrees</b> for {@code theta}

@@ -1,14 +1,15 @@
 package org.firstinspires.ftc.teamcode.templates;
 
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.kodi.KodiPursuit;
-import org.firstinspires.ftc.teamcode.kodi.DriveConstants;
-import org.firstinspires.ftc.teamcode.kodi.KodiRobot;
-import org.firstinspires.ftc.teamcode.kodi.PinpointConstants;
-import org.firstinspires.ftc.teamcode.kodi.TwoWheelConstants;
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
+import org.firstinspires.ftc.teamcode.kodi.builders.DriveConstants;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
+import org.firstinspires.ftc.teamcode.kodi.builders.PinpointConstants;
+import org.firstinspires.ftc.teamcode.kodi.builders.TwoWheelConstants;
 
 /**
  * Everything about your robot that is not the autonomous itself, so that your OpModes only contain their steps. Copy it

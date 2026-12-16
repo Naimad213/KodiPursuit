@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
@@ -16,7 +16,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
  * slot buffers using fixed-point {@code char[]} digit conversion with {@code 0} {@code Double.valueOf},
  * {@code 0} {@code String.format}, and {@code 0} pose-string heap allocations.</p>
  */
-final class TelemetryCompact {
+public final class TelemetryCompact {
 
     /** Default Driver Station transmission interval in milliseconds (10 Hz). */
     public static final int DEFAULT_TRANSMISSION_INTERVAL_MS = 100;

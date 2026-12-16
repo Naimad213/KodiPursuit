@@ -1,11 +1,13 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
+import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import java.util.List;
 
 /** Returned by a lenient builder when setup failed: every call is safe and does nothing, and the problems show on telemetry. */
-final class NullPursuit extends KodiPursuit {
+public final class NullPursuit extends KodiPursuit {
     private final Telemetry telemetry;
     private final List<String> problems;
 

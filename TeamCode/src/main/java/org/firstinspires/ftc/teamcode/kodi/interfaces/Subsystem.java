@@ -1,4 +1,7 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.interfaces;
+
+import org.firstinspires.ftc.teamcode.kodi.utils.Scheduler;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.CachedMotor;
 
 /**
  * Deterministic 3-phase robot subsystem contract managed by {@link Scheduler}.
@@ -15,7 +18,7 @@ package org.firstinspires.ftc.teamcode.kodi;
  *
  * <p>Allocation guarantee: All phase implementations must perform {@code 0 bytes/tick} heap allocations.</p>
  */
-interface Subsystem {
+public interface Subsystem {
 
     /**
      * Returns the unique deterministic index of this subsystem in {@code [0, 15]}.

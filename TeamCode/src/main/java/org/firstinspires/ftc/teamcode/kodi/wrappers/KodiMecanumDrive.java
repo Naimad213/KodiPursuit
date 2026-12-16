@@ -1,5 +1,9 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiDrive;
+import org.firstinspires.ftc.teamcode.kodi.math.PursuitMath;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfigException;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiHardware;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -16,7 +20,7 @@ import java.util.List;
  * FL, FR, BL, BR. {@code init} throws a {@link KodiConfigException} listing every missing motor; the overload with an
  * error list appends them instead.
  */
-class KodiMecanumDrive implements KodiDrive {
+public class KodiMecanumDrive implements KodiDrive {
     private CachedMotor frontLeft, frontRight, backLeft, backRight;
     private CachedMotor[] motors = new CachedMotor[4];
     private PowerBudgeter budgeter = new PowerBudgeter();

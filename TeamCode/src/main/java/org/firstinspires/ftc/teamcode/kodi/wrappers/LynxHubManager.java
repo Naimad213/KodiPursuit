@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -26,7 +26,7 @@ import java.util.Set;
  *
  * <p>Allocation guarantee: {@code 0 bytes/tick} inside {@link #clearBulkCaches()}.</p>
  */
-final class LynxHubManager {
+public final class LynxHubManager {
 
     /** Nominal full battery voltage in volts used before the first hardware read. */
     public static final double DEFAULT_NOMINAL_VOLTAGE = 12.0;

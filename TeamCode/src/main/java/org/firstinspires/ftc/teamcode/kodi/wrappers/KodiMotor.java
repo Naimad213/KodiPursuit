@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
+
+import org.firstinspires.ftc.teamcode.kodi.utils.MotorTier;
 
 /**
  * A motor for your own mechanisms, made with {@code robot.motor("name")}. Call {@code setPower(p)} whenever you like

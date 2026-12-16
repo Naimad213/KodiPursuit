@@ -1,5 +1,6 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
+import org.firstinspires.ftc.teamcode.kodi.math.MathUtil;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -16,7 +17,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
  * <p>Allocation guarantee: {@code 0 bytes/tick} inside {@link #setTargetPower(double)} and
  * {@link #flush(double)}.</p>
  */
-final class CachedMotor {
+public final class CachedMotor {
 
     /** Minimum power change required to issue a physical Lynx hub write packet. */
     public static final double WRITE_DEADBAND = 0.002;

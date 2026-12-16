@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.utils;
 
 /**
  * How important a motor is when the battery sags and the robot has to cut power somewhere: CRITICAL motors keep their

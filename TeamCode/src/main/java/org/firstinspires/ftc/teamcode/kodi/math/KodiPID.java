@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.math;
 
 import java.util.function.DoubleSupplier;
 
@@ -12,7 +12,7 @@ import java.util.function.DoubleSupplier;
  * {@code brakeDist = 0} can never produce NaN, and {@code reset} restarts the ramp and the filter. The clock is
  * injectable for tests.
  */
-class KodiPID {
+public class KodiPID {
     public static final double MIN_BRAKE_DIST = 1e-3;
     public static final double MIN_ACCEL = 1e-3;
 

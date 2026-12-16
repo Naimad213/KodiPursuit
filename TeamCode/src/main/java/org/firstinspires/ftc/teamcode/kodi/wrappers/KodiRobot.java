@@ -1,5 +1,19 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
+import org.firstinspires.ftc.teamcode.kodi.builders.DriveConstants;
+import org.firstinspires.ftc.teamcode.kodi.builders.KodiBuilder;
+import org.firstinspires.ftc.teamcode.kodi.builders.PinpointConstants;
+import org.firstinspires.ftc.teamcode.kodi.builders.TwoWheelConstants;
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiSubsystem;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfigException;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiHardware;
+import org.firstinspires.ftc.teamcode.kodi.utils.MotionState;
+import org.firstinspires.ftc.teamcode.kodi.utils.MotorTier;
+import org.firstinspires.ftc.teamcode.kodi.utils.Point;
+import org.firstinspires.ftc.teamcode.kodi.utils.PursuitParams;
+import org.firstinspires.ftc.teamcode.kodi.utils.Scheduler;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
@@ -78,19 +92,19 @@ public final class KodiRobot {
         return follower;
     }
 
-    Scheduler scheduler() {
+    public Scheduler scheduler() {
         return scheduler;
     }
 
-    KodiMecanumDrive drive() {
+    public KodiMecanumDrive drive() {
         return drive;
     }
 
-    KodiLocalizationHardware localization() {
+    public KodiLocalizationHardware localization() {
         return localization;
     }
 
-    PowerBudgeter budgeter() {
+    public PowerBudgeter budgeter() {
         return budgeter;
     }
 
@@ -180,7 +194,7 @@ public final class KodiRobot {
         return Math.hypot(stop.x - xMm, stop.y - yMm) < radiusMm;
     }
 
-    TelemetryCompact telemetry() {
+    public TelemetryCompact telemetry() {
         return compactTelemetry;
     }
 

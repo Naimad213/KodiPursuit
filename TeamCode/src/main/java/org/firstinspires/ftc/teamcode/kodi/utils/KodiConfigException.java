@@ -1,5 +1,7 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.utils;
 
+import org.firstinspires.ftc.teamcode.kodi.builders.KodiBuilder;
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;

@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.utils;
 
 /**
  * How a path is going or how it ended, as reported by {@code follower.status()}: IDLE (nothing started yet), RUNNING,

@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.utils;
 
 /**
  * Plain snapshot of every pursuit tuning value (no FTC / Dashboard dependency, so the controller stays testable on a
@@ -12,7 +12,7 @@ package org.firstinspires.ftc.teamcode.kodi;
  * (no timeout, unfiltered velocity while either Kalman value is 0, predicted stop = current pose).
  * {@link KodiConfig#fill(PursuitParams)} copies the live Dashboard values into one of these.
  */
-final class PursuitParams {
+public final class PursuitParams {
     public double targetR;
     public double targetT;
 

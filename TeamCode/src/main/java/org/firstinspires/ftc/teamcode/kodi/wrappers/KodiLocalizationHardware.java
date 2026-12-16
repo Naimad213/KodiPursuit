@@ -1,5 +1,16 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiLocalization;
+import org.firstinspires.ftc.teamcode.kodi.math.KF;
+import org.firstinspires.ftc.teamcode.kodi.math.MathUtil;
+import org.firstinspires.ftc.teamcode.kodi.math.MotionMath;
+import org.firstinspires.ftc.teamcode.kodi.math.OdometryMath;
+import org.firstinspires.ftc.teamcode.kodi.math.PursuitMath;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiHardware;
+import org.firstinspires.ftc.teamcode.kodi.utils.MotionState;
+import org.firstinspires.ftc.teamcode.kodi.utils.Point;
+import org.firstinspires.ftc.teamcode.kodi.utils.PursuitParams;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -31,7 +42,7 @@ import java.util.concurrent.TimeUnit;
  * publishes nothing while the sensor is still calibrating, and trips {@code isHealthy} after 25 consecutive failed
  * updates; {@code isReady} turns true with the first valid pose.
  */
-class KodiLocalizationHardware implements KodiLocalization {
+public class KodiLocalizationHardware implements KodiLocalization {
     public static final int MAX_CONSECUTIVE_FAILURES = 25;
     private static final long UPDATE_PERIOD_MS = 10;
     private static final int UNHEALTHY_TICK_DIVIDER = 10;

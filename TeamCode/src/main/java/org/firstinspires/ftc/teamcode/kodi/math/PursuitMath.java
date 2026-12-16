@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.math;
 
 /**
  * Pure (Android-free) pursuit and drivetrain math: static functions on primitives, unit-tested on a normal JVM.
@@ -9,7 +9,7 @@ package org.firstinspires.ftc.teamcode.kodi;
  * {@code fieldToRobot} / {@code robotToField} rotate vectors by a heading in degrees (counter-clockwise positive): field
  * X is strafe-right and field Y is forward at heading 0.
  */
-final class PursuitMath {
+public final class PursuitMath {
     public static final double MIN_LOOKAHEAD_MM = 1.0;
 
     private PursuitMath() {

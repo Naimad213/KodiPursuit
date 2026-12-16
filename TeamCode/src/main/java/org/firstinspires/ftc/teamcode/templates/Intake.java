@@ -1,10 +1,10 @@
 package org.firstinspires.ftc.teamcode.templates;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.kodi.KodiMotor;
-import org.firstinspires.ftc.teamcode.kodi.KodiRobot;
-import org.firstinspires.ftc.teamcode.kodi.KodiSubsystem;
-import org.firstinspires.ftc.teamcode.kodi.MotorTier;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiMotor;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiSubsystem;
+import org.firstinspires.ftc.teamcode.kodi.utils.MotorTier;
 
 /**
  * The simplest possible mechanism, to copy and edit: a one-motor intake driven directly by power. From your OpMode you

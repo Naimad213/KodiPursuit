@@ -1,7 +1,11 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.tuning;
 
-import org.firstinspires.ftc.teamcode.kodi.KodiTuner.PathMetrics;
-import org.firstinspires.ftc.teamcode.kodi.KodiTuner.TuningAdvice;
+import org.firstinspires.ftc.teamcode.kodi.utils.TestParams;
+import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
+import org.firstinspires.ftc.teamcode.kodi.utils.Point;
+import org.firstinspires.ftc.teamcode.kodi.utils.PursuitParams;
+import org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner.PathMetrics;
+import org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner.TuningAdvice;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 

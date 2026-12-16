@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.utils;
 
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -10,7 +10,7 @@ import java.util.List;
  * a device by configuration name and appends a readable message (what it was for, what name, what type) to a list
  * instead of throwing; {@code setAllBulkCaching} puts every Lynx hub into one bulk-caching mode.
  */
-final class KodiHardware {
+public final class KodiHardware {
     private KodiHardware() {
     }
 

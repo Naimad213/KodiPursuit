@@ -1,5 +1,7 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.builders;
 
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 
 /**
@@ -11,12 +13,12 @@ import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
  * Hand it to {@code KodiRobot.Builder.localizer(...)}; a missing name or hub orientation is reported instead of crashing.
  */
 public final class TwoWheelConstants {
-    String verticalName, horizontalName;
-    RevHubOrientationOnRobot.LogoFacingDirection logo;
-    RevHubOrientationOnRobot.UsbFacingDirection usb;
-    boolean verticalReversed, horizontalReversed;
-    double forwardPodXMm, strafePodYMm;
-    String imuName;
+   public String verticalName, horizontalName;
+    public RevHubOrientationOnRobot.LogoFacingDirection logo;
+    public RevHubOrientationOnRobot.UsbFacingDirection usb;
+   public boolean verticalReversed, horizontalReversed;
+   public double forwardPodXMm, strafePodYMm;
+    public String imuName;
 
     public TwoWheelConstants verticalEncoder(String configurationName) {
         verticalName = configurationName;

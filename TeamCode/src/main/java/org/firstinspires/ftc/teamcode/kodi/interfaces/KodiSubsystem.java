@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.interfaces;
 
 /**
  * The base class for your own mechanisms (an intake, a lift, a claw): extend it, return an id from

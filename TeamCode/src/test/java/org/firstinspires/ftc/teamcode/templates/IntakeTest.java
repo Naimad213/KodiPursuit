@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.templates;
 
 import static org.junit.Assert.assertEquals;
 
-import org.firstinspires.ftc.teamcode.kodi.KodiMotor;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiMotor;
 import org.junit.Test;
 
 /**

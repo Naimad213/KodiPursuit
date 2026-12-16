@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.interfaces;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
  * clockwise). {@code driveRobotCentric} moves relative to the robot's own front, {@code driveFieldCentric} relative to
  * the field for a given heading in degrees, and {@code stop} sets every motor to zero power.
  */
-interface KodiDrive {
+public interface KodiDrive {
     void init(
             HardwareMap hw,
             String fl,

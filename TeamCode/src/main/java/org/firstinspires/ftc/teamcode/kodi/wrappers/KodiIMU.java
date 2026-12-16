@@ -1,5 +1,7 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfigException;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiHardware;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
@@ -16,7 +18,7 @@ import java.util.List;
  * {@link KodiConfigException} if the IMU is missing or fails to start; {@code create} returns null and appends to an
  * error list instead.
  */
-class KodiIMU {
+public class KodiIMU {
     public static final String DEFAULT_NAME = "imu";
 
     public IMU imu;

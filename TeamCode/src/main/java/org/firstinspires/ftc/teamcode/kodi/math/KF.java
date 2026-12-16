@@ -1,6 +1,6 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.math;
 
-class KF {
+public class KF {
     private double Q;
     private double R;
     private double P = 1.0;

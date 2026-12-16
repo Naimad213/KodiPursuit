@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode.kodi;
+package org.firstinspires.ftc.teamcode.kodi.math;
+
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
 
 /**
  * Zero-allocation mathematical utilities for angle wrapping, driver input shaping,
@@ -11,7 +13,7 @@ package org.firstinspires.ftc.teamcode.kodi;
  * <p>Angle helpers come in two flavours: the {@code ...Rad} ones (radians, as in the original
  * library) and the {@code ...Deg} ones (degrees), because KodiPursuit works in degrees.</p>
  */
-final class MathUtil {
+public final class MathUtil {
     /** Numerical tolerance for division-by-zero and singularity guards. */
     public static final double EPSILON = 1e-9;
 

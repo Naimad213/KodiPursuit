@@ -5,7 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.teamcode.kodi.PathStatus;
+import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
 
 /**
  * A beginner autonomous for either robot (Pinpoint or two dead wheels + IMU; the choice is the {@code .localizer(...)} line in {@link MyRobot}).

@@ -5,8 +5,8 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.kodi.KodiTuner;
-import org.firstinspires.ftc.teamcode.kodi.KodiRobot;
+import org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
 
 /**
  * Tuner template for the robot described in {@link MyRobot}: copy it into your own TeamCode, delete {@code @Disabled},
