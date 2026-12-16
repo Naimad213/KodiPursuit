@@ -9,6 +9,11 @@ import java.util.List;
 import java.util.function.DoubleSupplier;
 
 /**
+ * Pure Pursuit path-following implementation.
+ * * Foundational concept and reference implementation adapted from:
+ * Soiu Cristian-Ionuț (@xKristee29)
+ * Repository: https://github.com/xKristee29/KodiFTC2025-2026
+
  * The pursuit brain as a plain stepping state machine: feed it the current pose, get back the field-frame power to
  * apply. It owns no threads and touches no hardware, so the same object runs from {@link KodiPathing}'s thread, from a
  * command scheduler, or from a JVM test with a fake clock. Units: millimetres and degrees. {@code start} begins a path
