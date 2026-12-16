@@ -1,0 +1,833 @@
+package org.firstinspires.ftc.teamcode.kodi.tuning;
+
+import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
+import org.firstinspires.ftc.teamcode.kodi.interfaces.Subsystem;
+import org.firstinspires.ftc.teamcode.kodi.math.KodiPID;
+import org.firstinspires.ftc.teamcode.kodi.math.MathUtil;
+import org.firstinspires.ftc.teamcode.kodi.math.PursuitMath;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
+import org.firstinspires.ftc.teamcode.kodi.utils.MotionState;
+import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
+import org.firstinspires.ftc.teamcode.kodi.utils.Point;
+import org.firstinspires.ftc.teamcode.kodi.utils.PursuitParams;
+import org.firstinspires.ftc.teamcode.kodi.utils.Scheduler;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.CachedMotor;
+import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.robotcore.external.Telemetry;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The whole on-robot tuning toolkit in one class: an OpMode that walks you through set-up, with every result shown on
+ * the Driver Station telemetry (sent at most 10 times a second). Subclass it and implement {@code setup} to return your
+ * {@link KodiRobot.Builder}; override {@code extraTests} to add your own {@link TunerTest}s. D-pad up/down chooses, A
+ * starts a test, BACK returns to the menu. Tune values live in FTC Dashboard under KodiConfig. A wrong hardware name is
+ * shown on screen instead of crashing. The tests, in tuning order: 1 motor directions, 2 localization check (push the
+ * robot by hand), 3 forward speed, 4 strafe speed, 5 heading, 6 square plus heading, 7 glide calibration, 8 self-check
+ * (no movement), 9 Kalman velocity (raw against filtered speed live, to set kalmanQ / kalmanR). Tests 3 to 6 drive a path,
+ * measure it with {@link PathMetrics} (overshoot, sideways drift, heading overshoot, time; mm, degrees, seconds) and print
+ * {@link TuningAdvice} (plain-language "raise vBr"-style hints); test 7 prints {@link GlideAdvice} (a hint about
+ * glideDecelFwd or glideDecelStrafe once the coast was long enough to judge); test 2 is judged by
+ * {@link LocalizationDiagnosis} (forward = +Y, right = +X, counter-clockwise = heading increases; a failing result names
+ * the fix, for example {@code .pinpointForwardIsX(true)}). {@link TunerTest} is one menu entry: {@code start} runs once
+ * when chosen, {@code loop} runs every loop and returns true when the menu should come back, {@code stop} runs when it
+ * ends or BACK is pressed. The four helper classes are pure logic with no FTC calls, so they are unit tested on a plain
+ * JVM. START is the emergency stop in every test: it kills the path, zeroes every motor and ends the OpMode with an
+ * exception. The menu-driven tuning style, one OpMode that walks you through tests and tells you what to change,
+ * follows Pedro Pathing's tuning OpModes; none of its code is used.
+ */
+public abstract class KodiTuner extends LinearOpMode {
+    protected abstract KodiRobot.Builder setup(HardwareMap hardwareMap, Telemetry telemetry);
+
+    protected List<TunerTest> extraTests() {
+        return Collections.emptyList();
+    }
+
+    static final class EmergencyStopException extends RuntimeException {
+        EmergencyStopException() {
+            super("KodiTuner EMERGENCY STOP: START was pressed, the path was killed and every motor was set to 0");
+        }
+    }
+
+    @Override
+    public void runOpMode() {
+        KodiRobot robot = setup(hardwareMap, telemetry).build();
+        TunerTest active = null;
+        try {
+            List<TunerTest> tests = builtInTests();
+            tests.addAll(extraTests());
+
+            while (opModeInInit()) {
+                telemetry.addLine(robot.isOk() ? "KodiTuner ready. Press play. START = emergency stop"
+                        : "KodiTuner: FIX THESE FIRST, then re-init");
+                robot.printTelemetry();
+                robot.flushTelemetry();
+            }
+            if (isStopRequested()) return;
+
+            int selected = 0;
+            boolean prevUp = true, prevDown = true, prevA = true, prevBack = true;
+
+            while (opModeIsActive()) {
+                if (gamepad1.start) {
+                    robot.emergencyStop();
+                    throw new EmergencyStopException();
+                }
+                boolean up = gamepad1.dpad_up, down = gamepad1.dpad_down, a = gamepad1.a, back = gamepad1.back;
+
+                if (!robot.isOk()) {
+                    robot.printTelemetry();
+                } else if (active == null) {
+                    telemetry.addLine("== KodiTuner ==   D-pad: choose   A: start   START: EMERGENCY STOP");
+                    for (int i = 0; i < tests.size(); i++) {
+                        telemetry.addLine((i == selected ? "> " : "  ") + tests.get(i).name());
+                    }
+                    robot.localization().printTelemetry(telemetry);
+                    if (up && !prevUp) selected = (selected + tests.size() - 1) % tests.size();
+                    if (down && !prevDown) selected = (selected + 1) % tests.size();
+                    if (a && !prevA) {
+                        active = tests.get(selected);
+                        active.start(robot);
+                    }
+                } else {
+                    telemetry.addLine("== " + active.name() + " ==   BACK: menu   START: EMERGENCY STOP");
+                    telemetry.addLine(active.instructions());
+                    boolean done = active.loop(robot, gamepad1, telemetry);
+                    if (done || (back && !prevBack)) {
+                        active.stop(robot);
+                        active = null;
+                    }
+                }
+                prevUp = up; prevDown = down; prevA = a; prevBack = back;
+                robot.update();
+                robot.flushTelemetry();
+            }
+        } finally {
+            try {
+                if (active != null) active.stop(robot);
+            } catch (RuntimeException ignored) {
+            }
+            robot.shutdown();
+        }
+    }
+
+    private static List<TunerTest> builtInTests() {
+        List<TunerTest> l = new ArrayList<>();
+        l.add(new WheelTest());
+        l.add(new LocalizationCheck());
+        l.add(new LineTune(TuningAdvice.Kind.FORWARD));
+        l.add(new LineTune(TuningAdvice.Kind.STRAFE));
+        l.add(new HeadingTune());
+        l.add(new SquareTest());
+        l.add(new GlideTune());
+        l.add(new SelfCheck());
+        l.add(new KalmanTune());
+        return l;
+    }
+
+    static final class WheelTest extends TunerTest {
+        private long last;
+
+        @Override public String name() { return "1. Motor directions"; }
+
+        @Override public String instructions() {
+            return "Hold Y = front-left, B = front-right, X = back-left, A = back-right. Each wheel must spin "
+                    + "so the ROBOT WOULD MOVE FORWARD (lift the robot!). A wheel going backwards needs "
+                    + ".reverseMotors(...). Then use the sticks: left stick = drive/strafe, right stick X = turn right.";
+        }
+
+        @Override public void start(KodiRobot r) { last = System.nanoTime(); }
+
+        @Override public boolean loop(KodiRobot r, Gamepad g, Telemetry t) {
+            CachedMotor[] m = r.drive().getMotors();
+            double dt = (System.nanoTime() - last) * 1e-9;
+            last = System.nanoTime();
+            boolean any = g.y || g.b || g.x || g.a;
+            if (any) {
+                m[0].setTargetPower(g.y ? 0.3 : 0);
+                m[1].setTargetPower(g.b ? 0.3 : 0);
+                m[2].setTargetPower(g.x ? 0.3 : 0);
+                m[3].setTargetPower(g.a ? 0.3 : 0);
+                for (CachedMotor c : m) c.flush(dt);
+            } else {
+                r.drive().driveRobotCentric(g.left_stick_x * 0.5, -g.left_stick_y * 0.5, g.right_stick_x * 0.4);
+            }
+            t.addData("Power FL / FR", "%.2f / %.2f", m[0].getLastAppliedPower(), m[1].getLastAppliedPower());
+            t.addData("Power BL / BR", "%.2f / %.2f", m[2].getLastAppliedPower(), m[3].getLastAppliedPower());
+            t.addData("Hub writes (sent / skipped)", "%d / %d", m[0].getHardwareWriteCount(), m[0].getDeadbandSkipCount());
+            return false;
+        }
+
+        @Override public void stop(KodiRobot r) { r.drive().stop(); }
+    }
+
+    static final class LocalizationCheck extends TunerTest {
+        private static final String[] ASK = {
+                "Hold the robot still, then press A to record the start.",
+                "Push the robot FORWARD about 300 mm, then press A.",
+                "Put the robot back where it started, then press A.",
+                "Slide the robot RIGHT about 300 mm, then press A.",
+                "Put the robot back where it started, then press A.",
+                "Turn the robot LEFT (counter-clockwise) about 90 degrees, then press A.",
+                "All checks done. Press BACK for the menu, or A to start over."
+        };
+
+        private int step;
+        private Point ref;
+        private final List<String> results = new ArrayList<>();
+        private boolean prevA;
+
+        @Override public String name() { return "2. Localization check"; }
+
+        @Override public String instructions() {
+            return "Push the robot by hand as asked and press A after each move. Expected frame: forward = +Y, "
+                    + "right = +X, turning left (counter-clockwise) = heading up. Units: mm and degrees.";
+        }
+
+        @Override public void start(KodiRobot r) {
+            step = 0;
+            results.clear();
+            prevA = true;
+        }
+
+        @Override public boolean loop(KodiRobot r, Gamepad g, Telemetry t) {
+            Point p = r.pose();
+            boolean a = g.a && !prevA;
+            prevA = g.a;
+            t.addData("Pose", "x %.0f mm  y %.0f mm  heading %.1f deg", p.x, p.y, p.theta);
+            t.addData("Pose valid", p.isFinite() && r.localization().isReady() && r.localization().isHealthy());
+
+            t.addLine(ASK[Math.min(step, ASK.length - 1)]);
+
+            if (a) {
+                switch (step) {
+                    case 0:
+                    case 2:
+                    case 4:
+                        ref = p;
+                        step++;
+                        break;
+                    case 1: {
+                        LocalizationDiagnosis.Result res = LocalizationDiagnosis.forward(p.x - ref.x, p.y - ref.y);
+                        results.add(res.toString());
+                        step++;
+                        break;
+                    }
+                    case 3: {
+                        LocalizationDiagnosis.Result res = LocalizationDiagnosis.right(p.x - ref.x, p.y - ref.y);
+                        results.add(res.toString());
+                        step++;
+                        break;
+                    }
+                    case 5: {
+                        LocalizationDiagnosis.Result res = LocalizationDiagnosis.counterClockwise(ref.theta, p.theta);
+                        results.add(res.toString());
+                        step++;
+                        break;
+                    }
+                    default:
+                        start(r);
+                        break;
+                }
+            }
+            for (String s : results) t.addLine(s);
+            return false;
+        }
+
+        @Override public void stop(KodiRobot r) { }
+    }
+
+    abstract static class RunTest extends TunerTest {
+        protected final PursuitParams params = new PursuitParams();
+        private PathMetrics metrics;
+        private boolean running, prevA;
+        private double t0;
+        private List<String> advice = new ArrayList<>();
+        private String status = "";
+
+        protected abstract double[] queue(KodiPursuit f, Point start, int run);
+
+        protected abstract TuningAdvice.Kind kind();
+
+        private int run;
+
+        @Override public void start(KodiRobot r) { running = false; prevA = true; advice.clear(); run = 0; status = ""; }
+
+        @Override public boolean loop(KodiRobot r, Gamepad g, Telemetry t) {
+            boolean a = g.a && !prevA;
+            prevA = g.a;
+            Point p = r.pose();
+            KodiPursuit f = r.follower();
+
+            if (!running) {
+                t.addLine("Clear space around the robot, then press A to run. Edit KodiConfig in FTC Dashboard "
+                        + "between runs.");
+                KodiConfig.fill(params);
+                String missing = params.missing();
+                if (!missing.isEmpty()) {
+                    t.addLine("NOT TUNED: " + missing + " are 0. Set them above 0 in FTC Dashboard (KodiConfig); "
+                            + "try 0.2 for the max powers, and a small distance such as 300 for targetR.");
+                } else if (a) {
+                    double[] target = queue(f, p, run++);
+                    metrics = new PathMetrics(p, target[0], target[1], target[2]);
+                    f.execute();
+                    t0 = KodiPID.systemSeconds();
+                    running = true;
+                    advice.clear();
+                }
+            } else {
+                metrics.record(p, KodiPID.systemSeconds() - t0);
+                t.addData("Running", "wp %d  %.1f s", f.waypointIndex(), KodiPID.systemSeconds() - t0);
+                if (f.finished()) {
+                    running = false;
+                    status = f.status().toString();
+                    KodiConfig.fill(params);
+                    advice = TuningAdvice.advise(kind(), f.status(), metrics, params);
+                }
+            }
+            if (!advice.isEmpty()) {
+                t.addData("Last run", "%s  overshoot %.0f mm  drift %.0f mm  turn overshoot %.1f deg  %.1f s",
+                        status, metrics.getMaxOvershootMm(), metrics.getMaxCrossTrackMm(),
+                        metrics.getMaxHeadingOvershootDeg(), metrics.getDurationSec());
+                for (String s : advice) t.addLine("-> " + s);
+            }
+            return false;
+        }
+
+        @Override public void stop(KodiRobot r) { r.follower().kill(); }
+    }
+
+    static final class LineTune extends RunTest {
+        private final TuningAdvice.Kind kind;
+
+        LineTune(TuningAdvice.Kind kind) { this.kind = kind; }
+
+        @Override public String name() {
+            return kind == TuningAdvice.Kind.FORWARD ? "3. Tune forward speed (vV vA vBr)"
+                    : "4. Tune strafe speed (hV hA hBr)";
+        }
+
+        @Override public String instructions() {
+            return "Drives 1000 mm and back each run. Tune " + (kind == TuningAdvice.Kind.FORWARD ? "vV/vA/vBr" : "hV/hA/hBr")
+                    + " in the Dashboard. Start with a low max speed, raise it until it overshoots, then raise the brake distance.";
+        }
+
+        @Override protected TuningAdvice.Kind kind() { return kind; }
+
+        @Override protected double[] queue(KodiPursuit f, Point s, int run) {
+            double d = (run % 2 == 0 ? 1 : -1) * 1000;
+            double tx = kind == TuningAdvice.Kind.STRAFE ? s.x + d : s.x;
+            double ty = kind == TuningAdvice.Kind.FORWARD ? s.y + d : s.y;
+            f.goTo(tx, ty, s.theta);
+            return new double[]{tx, ty, Double.NaN};
+        }
+    }
+
+    static final class HeadingTune extends RunTest {
+        @Override public String name() { return "5. Tune heading (rV rA rBr)"; }
+
+        @Override public String instructions() {
+            return "Turns 90 degrees left, then right, in place. Tune rV/rA/rBr in the Dashboard.";
+        }
+
+        @Override protected TuningAdvice.Kind kind() { return TuningAdvice.Kind.HEADING; }
+
+        @Override protected double[] queue(KodiPursuit f, Point s, int run) {
+            double th = MathUtil.normalizeDeg360(s.theta + (run % 2 == 0 ? 90 : -90));
+            f.goTo(s.x, s.y, th);
+            return new double[]{s.x, s.y, th};
+        }
+    }
+
+    static final class SquareTest extends RunTest {
+        @Override public String name() { return "6. Square + heading (targetR targetT)"; }
+
+        @Override public String instructions() {
+            return "Drives a 600 mm square and finishes turned 90 degrees. Corners cut too wide: lower targetR. "
+                    + "Wobble on the legs: raise targetR or lower targetT.";
+        }
+
+        @Override protected TuningAdvice.Kind kind() { return TuningAdvice.Kind.PATH; }
+
+        @Override protected double[] queue(KodiPursuit f, Point s, int run) {
+            double th = MathUtil.normalizeDeg360(s.theta + 90);
+            f.goTo(s.x, s.y + 600)
+                    .goTo(s.x + 600, s.y + 600)
+                    .goTo(s.x + 600, s.y)
+                    .goTo(s.x, s.y, th);
+            return new double[]{s.x, s.y, th};
+        }
+    }
+
+    static final class GlideTune extends TunerTest {
+        private static final double POWER = 0.5, DRIVE_SEC = 0.6, MAX_COAST_SEC = 3.0, STOPPED_MM_S = 30.0;
+
+        private enum Phase { WAIT, DRIVE, COAST }
+
+        private final PursuitParams params = new PursuitParams();
+        private final double[] rb = new double[2];
+        private List<String> advice = new ArrayList<>();
+        private Phase phase = Phase.WAIT;
+        private boolean prevA;
+        private int run;
+        private double t0, cutSpeed, predictedAlong, cutX, cutY, cutHeading;
+
+        private boolean strafe() { return run % 2 == 1; }
+
+        private double sign() { return (run / 2) % 2 == 0 ? 1 : -1; }
+
+        @Override public String name() { return "7. Glide calibration"; }
+
+        @Override public String instructions() {
+            return "Needs about 1.5 m of free space. A = drive for 0.6 s at half power, cut the power and measure "
+                    + "how far it coasts. Runs go forward, sideways, backwards, sideways. The hint tells you what to "
+                    + "set glideDecelFwd / glideDecelStrafe to in the Dashboard.";
+        }
+
+        @Override public void start(KodiRobot r) {
+            phase = Phase.WAIT;
+            prevA = true;
+            run = 0;
+            advice.clear();
+            r.drive().stop();
+        }
+
+        @Override public boolean loop(KodiRobot r, Gamepad g, Telemetry t) {
+            boolean a = g.a && !prevA;
+            prevA = g.a;
+            MotionState m = r.motion();
+            double now = KodiPID.systemSeconds();
+            int axis = strafe() ? 0 : 1;
+
+            switch (phase) {
+                case WAIT:
+                    t.addLine("Next run: " + (strafe() ? "sideways " : "forward ") + (sign() > 0 ? "(+)" : "(-)")
+                            + ". Clear the space, then press A.");
+                    if (a) {
+                        advice.clear();
+                        phase = Phase.DRIVE;
+                        t0 = now;
+                    }
+                    break;
+
+                case DRIVE:
+                    if (!r.localization().isHealthy()) {
+                        r.drive().stop();
+                        advice = new ArrayList<>();
+                        advice.add("Localization fault: " + r.localization().getLastProblem());
+                        phase = Phase.WAIT;
+                        break;
+                    }
+                    r.drive().driveRobotCentric(strafe() ? sign() * POWER : 0, strafe() ? 0 : sign() * POWER, 0);
+                    t.addData("Driving", "raw %.0f  filtered %.0f mm/s", Math.hypot(m.vx, m.vy), Math.hypot(m.fvx, m.fvy));
+                    if (now - t0 >= DRIVE_SEC) {
+                        PursuitMath.fieldToRobot(m.fvx, m.fvy, m.pose.theta, rb);
+                        cutSpeed = Math.abs(rb[axis]);
+                        PursuitMath.fieldToRobot(m.predicted.x - m.pose.x, m.predicted.y - m.pose.y, m.pose.theta, rb);
+                        predictedAlong = Math.abs(rb[axis]);
+                        cutX = m.pose.x;
+                        cutY = m.pose.y;
+                        cutHeading = m.pose.theta;
+                        r.drive().stop();
+                        phase = Phase.COAST;
+                        t0 = now;
+                    }
+                    break;
+
+                case COAST:
+                    r.drive().stop();
+                    t.addData("Coasting", "raw %.0f  filtered %.0f mm/s", Math.hypot(m.vx, m.vy), Math.hypot(m.fvx, m.fvy));
+                    if ((m.speed() < STOPPED_MM_S && now - t0 > 0.2) || now - t0 > MAX_COAST_SEC) {
+                        PursuitMath.fieldToRobot(m.pose.x - cutX, m.pose.y - cutY, cutHeading, rb);
+                        KodiConfig.fill(params);
+                        advice = GlideAdvice.advise(strafe() ? "glideDecelStrafe" : "glideDecelFwd", cutSpeed,
+                                Math.abs(rb[axis]), predictedAlong,
+                                strafe() ? params.glideDecelStrafe : params.glideDecelFwd);
+                        run++;
+                        phase = Phase.WAIT;
+                    }
+                    break;
+            }
+            for (String s : advice) t.addLine("-> " + s);
+            return false;
+        }
+
+        @Override public void stop(KodiRobot r) { r.drive().stop(); }
+    }
+
+    static final class SelfCheck extends TunerTest {
+        private final List<String> lines = new ArrayList<>();
+        private final ElapsedTime wait = new ElapsedTime();
+        private boolean prevA;
+        private int phase;
+        private long updatesAtStart;
+
+        @Override public String name() { return "8. Self-check (no movement)"; }
+
+        @Override public String instructions() { return "Runs automatic checks. The robot must be still. A = run again."; }
+
+        @Override public void start(KodiRobot r) { prevA = true; runChecks(r); }
+
+        @Override public boolean loop(KodiRobot r, Gamepad g, Telemetry t) {
+            if (g.a && !prevA && phase == 0) runChecks(r);
+            prevA = g.a;
+            if (phase == 1 && wait.milliseconds() >= 250) checkTimers(r);
+            else if (phase == 2 && wait.milliseconds() >= 150) checkFollower(r);
+            for (String s : lines) t.addLine(s);
+            if (phase != 0) t.addLine("... checking");
+            return false;
+        }
+
+        private void add(boolean ok, String what, String detail) {
+            lines.add((ok ? "PASS  " : "FAIL  ") + what + (detail.isEmpty() ? "" : " - " + detail));
+        }
+
+        private void runChecks(KodiRobot r) {
+            lines.clear();
+            add(r.isOk(), "Setup", r.isOk() ? "" : r.getProblems().toString());
+
+            double v = r.batteryVoltage();
+            add(v > 11.0 && v < 15.0, "Battery", String.format("%.2f V%s", v, v <= 11.0 ? " (charge it!)" : ""));
+
+            Point p = r.pose();
+            add(p.isFinite(), "Pose is a real number", p.toString());
+            add(r.localization().isReady() && r.localization().isHealthy(), "Localization ready and healthy",
+                    r.localization().getLastProblem());
+
+            MotionState ms = r.motion();
+            add(ms.speed() < 50, "Speed is about 0 at rest", String.format("%.0f mm/s", ms.speed()));
+            add(ms.glideDistance() < 5, "Predicted stop equals the pose at rest", String.format("%.1f mm apart", ms.glideDistance()));
+
+            updatesAtStart = r.localization().getUpdateCount();
+            wait.reset();
+            phase = 1;
+        }
+
+        private void checkTimers(KodiRobot r) {
+            long updates = r.localization().getUpdateCount() - updatesAtStart;
+            add(updates >= 5, "Odometry task running", updates + " updates in 250 ms (expect about 25)");
+
+            CachedMotor m = r.drive().getMotors()[0];
+            r.drive().stop();
+            long before = m.getHardwareWriteCount();
+            for (int i = 0; i < 50; i++) r.drive().stop();
+            add(m.getHardwareWriteCount() - before == 0, "Motor write caching",
+                    "50 identical stop commands -> " + (m.getHardwareWriteCount() - before) + " hub writes");
+
+            r.follower().goTo(Double.NaN, 0).goTo(0, Double.POSITIVE_INFINITY);
+            r.follower().execute();
+            wait.reset();
+            phase = 2;
+        }
+
+        private void checkFollower(KodiRobot r) {
+            KodiPursuit f = r.follower();
+            add(f.finished(), "The follower ignores NaN waypoints and finishes", f.status().toString());
+
+            Scheduler s = new Scheduler();
+            StringBuilder order = new StringBuilder();
+            s.registerSubsystems(probe(1, order), probe(0, order));
+            s.tick(0.01);
+            add(order.toString().equals("00 11 "), "Subsystem order (id 0 first)", order.toString());
+            phase = 0;
+        }
+
+        private static Subsystem probe(int id, StringBuilder log) {
+            return new Subsystem() {
+                @Override public int subsystemId() { return id; }
+                @Override public void readSensors(double dt) { log.append(id); }
+                @Override public void compute(double dt) { log.append(id).append(' '); }
+            };
+        }
+
+        @Override public void stop(KodiRobot r) {
+            phase = 0;
+            r.follower().kill();
+            r.drive().stop();
+        }
+    }
+
+    static final class KalmanTune extends TunerTest {
+        private double maxRaw, maxFiltered;
+        private boolean prevA;
+
+        @Override public String name() { return "9. Kalman velocity (kalmanQ kalmanR)"; }
+
+        @Override public String instructions() {
+            return "Push the robot by hand or drive it. Raw speed is the sensor, filtered speed is what the predicted stop "
+                    + "uses. Both kalmanQ and kalmanR must be above 0 for the filter to act. Start with Q 0.1 and R 1: raise Q "
+                    + "if the filtered speed lags, raise R if it is still jumpy. A = reset the peaks.";
+        }
+
+        @Override public void start(KodiRobot r) { maxRaw = 0; maxFiltered = 0; prevA = true; }
+
+        @Override public boolean loop(KodiRobot r, Gamepad g, Telemetry t) {
+            if (g.a && !prevA) { maxRaw = 0; maxFiltered = 0; }
+            prevA = g.a;
+            MotionState m = r.motion();
+            double raw = Math.hypot(m.vx, m.vy);
+            double filtered = Math.hypot(m.fvx, m.fvy);
+            maxRaw = Math.max(maxRaw, raw);
+            maxFiltered = Math.max(maxFiltered, filtered);
+            t.addData("Filter", KodiConfig.kalmanQ > 0 && KodiConfig.kalmanR > 0
+                    ? "ON  Q " + KodiConfig.kalmanQ + "  R " + KodiConfig.kalmanR : "OFF (set kalmanQ and kalmanR above 0)");
+            t.addData("Raw speed", "%.0f mm/s   peak %.0f", raw, maxRaw);
+            t.addData("Filtered speed", "%.0f mm/s   peak %.0f", filtered, maxFiltered);
+            t.addData("Predicted stop", "%.0f mm ahead", m.glideDistance());
+            return false;
+        }
+
+        @Override public void stop(KodiRobot r) { }
+    }
+
+    public abstract static class TunerTest {
+        public abstract String name();
+
+        public abstract String instructions();
+
+        public abstract void start(KodiRobot robot);
+
+        public abstract boolean loop(KodiRobot robot, Gamepad gamepad, Telemetry telemetry);
+
+        public abstract void stop(KodiRobot robot);
+    }
+
+    static final class PathMetrics {
+        private final double sx, sy, startTheta;
+        private final double length, ux, uy;
+        private final double turn;
+
+        private double maxOvershoot, maxCross, maxHeadingOvershoot;
+        private double lastX, lastY;
+        private double firstTime = Double.NaN, lastTime;
+
+        public PathMetrics(Point start, double targetX, double targetY, double targetTheta) {
+            sx = start.x;
+            sy = start.y;
+            startTheta = start.theta;
+            double dx = targetX - sx, dy = targetY - sy;
+            length = Math.hypot(dx, dy);
+            ux = length > MathUtil.EPSILON ? dx / length : 0;
+            uy = length > MathUtil.EPSILON ? dy / length : 0;
+            turn = Double.isNaN(targetTheta) ? 0 : MathUtil.angleDiffDeg(targetTheta, startTheta);
+            lastX = sx;
+            lastY = sy;
+        }
+
+        public void record(Point pose, double timeSec) {
+            if (Double.isNaN(firstTime)) firstTime = timeSec;
+            lastTime = timeSec;
+            lastX = pose.x;
+            lastY = pose.y;
+            if (length > MathUtil.EPSILON) {
+                double rx = pose.x - sx, ry = pose.y - sy;
+                double along = rx * ux + ry * uy;
+                double cross = Math.abs(rx * uy - ry * ux);
+                maxOvershoot = Math.max(maxOvershoot, along - length);
+                maxCross = Math.max(maxCross, cross);
+            }
+            if (Math.abs(turn) > MathUtil.EPSILON) {
+                double progress = MathUtil.angleDiffDeg(pose.theta, startTheta);
+                maxHeadingOvershoot = Math.max(maxHeadingOvershoot, Math.signum(turn) * progress - Math.abs(turn));
+            }
+        }
+
+        public double getLengthMm() { return length; }
+        public double getTurnDeg() { return turn; }
+        public double getMaxOvershootMm() { return Math.max(0, maxOvershoot); }
+        public double getMaxCrossTrackMm() { return maxCross; }
+        public double getMaxHeadingOvershootDeg() { return Math.max(0, maxHeadingOvershoot); }
+        public double getDurationSec() { return Double.isNaN(firstTime) ? 0 : lastTime - firstTime; }
+
+        public double getFinalErrorMm(double targetX, double targetY) {
+            return Math.hypot(targetX - lastX, targetY - lastY);
+        }
+    }
+
+    static final class TuningAdvice {
+        private TuningAdvice() {
+        }
+
+        public enum Kind {
+            FORWARD,
+            STRAFE,
+            HEADING,
+            PATH
+        }
+
+        public static List<String> advise(Kind kind, PathStatus status, PathMetrics m, PursuitParams p) {
+            List<String> out = new ArrayList<>();
+
+            if (status == PathStatus.TIMED_OUT) {
+                out.add("TIMED OUT: the robot never arrived. Check motor directions (test 1) and that the pose axes "
+                        + "match (test 2); otherwise the tolerance is too tight or the max speed too low.");
+                return out;
+            }
+            if (status == PathStatus.LOCALIZATION_LOST) {
+                out.add("LOCALIZATION LOST: check the Pinpoint / odometry wiring and run the localization check (test 2).");
+                return out;
+            }
+            if (status == PathStatus.KILLED) {
+                out.add("Stopped by you.");
+                return out;
+            }
+
+            switch (kind) {
+                case FORWARD:
+                case STRAFE: {
+                    String v = kind == Kind.FORWARD ? "vV" : "hV";
+                    String br = kind == Kind.FORWARD ? "vBr" : "hBr";
+                    String a = kind == Kind.FORWARD ? "vA" : "hA";
+                    if (m.getMaxOvershootMm() > Math.max(1.5 * p.toleranceXY, 0.03 * m.getLengthMm())) {
+                        out.add(String.format("Overshot by %.0f mm: raise %s (brake earlier) or lower %s.",
+                                m.getMaxOvershootMm(), br, v));
+                    }
+                    if (m.getMaxCrossTrackMm() > Math.max(2 * p.toleranceXY, 0.08 * m.getLengthMm())) {
+                        out.add(String.format("Drifted %.0f mm sideways: raise targetT, or check the strafe/forward "
+                                + "wheel balance and the pose axes (test 2).", m.getMaxCrossTrackMm()));
+                    }
+                    if (m.getDurationSec() > 4.0 + m.getLengthMm() / 500.0) {
+                        out.add(String.format("Slow (%.1f s): raise %s or %s.", m.getDurationSec(), v, a));
+                    }
+                    break;
+                }
+                case HEADING:
+                    if (m.getMaxHeadingOvershootDeg() > Math.max(2 * p.toleranceR, 5)) {
+                        out.add(String.format("Overshot the turn by %.1f deg: raise rBr or lower rV.",
+                                m.getMaxHeadingOvershootDeg()));
+                    }
+                    if (m.getDurationSec() > 3.0) {
+                        out.add(String.format("Slow turn (%.1f s): raise rV or rA.", m.getDurationSec()));
+                    }
+                    break;
+                case PATH:
+                    if (m.getMaxOvershootMm() > 2 * p.toleranceXY) {
+                        out.add(String.format("Overshot by %.0f mm at the end: raise hBr/vBr or lower hV/vV.",
+                                m.getMaxOvershootMm()));
+                    }
+                    out.add("Corners too wide? Lower targetR. Wobbling along the line? Raise targetR or lower targetT.");
+                    break;
+            }
+
+            if (out.isEmpty()) out.add("Looks good - no change needed.");
+            return out;
+        }
+    }
+
+    static final class GlideAdvice {
+        private GlideAdvice() {
+        }
+
+        public static final double MIN_SPEED = 200.0;
+
+        public static final double TOLERANCE = 0.15;
+
+        private static final double MIN_ACTUAL_MM = 5.0;
+
+        public static List<String> advise(String setting, double speedMmS, double actualMm, double predictedMm,
+                                          double currentDecel) {
+            List<String> out = new ArrayList<>();
+            if (!(speedMmS >= MIN_SPEED)) {
+                out.add(String.format("Speed was only %.0f mm/s at the cut (need %.0f). Check the localization, then run again.",
+                        Double.isFinite(speedMmS) ? speedMmS : 0.0, MIN_SPEED));
+                return out;
+            }
+            double actual = Math.max(MIN_ACTUAL_MM, Math.abs(actualMm));
+            double predicted = Math.abs(predictedMm);
+            double suggested = Math.round(speedMmS * speedMmS / (2.0 * actual) / 10.0) * 10.0;
+
+            if (Math.abs(predicted - actual) <= TOLERANCE * actual) {
+                out.add(String.format("%s is good: coasted %.0f mm, predicted %.0f mm. No change.", setting, actual, predicted));
+            } else {
+                out.add(String.format("Coasted %.0f mm but %s predicted %.0f mm: set %s to %.0f (now %.0f).",
+                        actual, setting, predicted, setting, suggested, currentDecel));
+            }
+            return out;
+        }
+    }
+
+    static final class LocalizationDiagnosis {
+        private LocalizationDiagnosis() {
+        }
+
+        public static final double MIN_MOVE_MM = 80;
+        public static final double MIN_TURN_DEG = 30;
+
+        public static final class Result {
+            public final boolean ok;
+            public final String message;
+
+            Result(boolean ok, String message) {
+                this.ok = ok;
+                this.message = message;
+            }
+
+            @Override public String toString() {
+                return (ok ? "PASS " : "FAIL ") + message;
+            }
+        }
+
+        public static Result forward(double dx, double dy) {
+            return axis(dx, dy, "forward", 'y');
+        }
+
+        public static Result right(double dx, double dy) {
+            return axis(dx, dy, "right", 'x');
+        }
+
+        private static Result axis(double dx, double dy, String direction, char expected) {
+            double main = Math.hypot(dx, dy);
+            if (!(main >= MIN_MOVE_MM)) {
+                return new Result(false, "Pose barely changed (" + fmt(main) + " mm) pushing " + direction
+                        + ": check the pods/Pinpoint are connected and the wheels touch the floor.");
+            }
+            double got = expected == 'y' ? dy : dx;
+            double other = expected == 'y' ? dx : dy;
+            String gotAxis = expected == 'y' ? "Y" : "X";
+            String otherAxis = expected == 'y' ? "X" : "Y";
+
+            if (Math.abs(other) > Math.abs(got) * 2) {
+                if (expected == 'y' && Math.abs(other) > 0) {
+                    return new Result(false, "Pushing forward changed X (" + fmt(dx) + " mm) instead of Y. "
+                            + "Your localization has forward = X. Use .pinpointForwardIsX(true) for a Pinpoint, "
+                            + "or swap the two dead wheels.");
+                }
+                return new Result(false, "Sliding right changed " + otherAxis + " instead of " + gotAxis
+                        + " (" + fmt(dx) + ", " + fmt(dy) + "). The axes are swapped: check the pod ports/offsets.");
+            }
+            if (got < 0) {
+                return new Result(false, "Moving " + direction + " made " + gotAxis + " go DOWN (" + fmt(got)
+                        + " mm). Flip that encoder's direction (Pinpoint EncoderDirection or .encoderDirections(...)).");
+            }
+            if (Math.abs(other) > 0.35 * Math.abs(got)) {
+                return new Result(true, direction + " OK, but it also moved " + fmt(other) + " mm on " + otherAxis
+                        + ": that may just be your push, otherwise check the pod offsets.");
+            }
+            return new Result(true, direction + " = +" + gotAxis + " (" + fmt(got) + " mm)  OK");
+        }
+
+        public static Result counterClockwise(double beforeDeg, double afterDeg) {
+            double d = MathUtil.angleDiffDeg(afterDeg, beforeDeg);
+            if (Math.abs(d) < MIN_TURN_DEG) {
+                return new Result(false, "Heading barely changed (" + fmt(d) + " deg): check the IMU / Pinpoint.");
+            }
+            if (d < 0) {
+                return new Result(false, "Turning counter-clockwise made the heading go DOWN (" + fmt(d)
+                        + " deg). Heading must increase counter-clockwise: check the hub orientation "
+                        + "(logo/USB directions) or the Pinpoint mounting.");
+            }
+            return new Result(true, "counter-clockwise = heading UP (" + fmt(d) + " deg)  OK");
+        }
+
+        private static String fmt(double v) {
+            return String.format("%.0f", v);
+        }
+    }
+}
