@@ -3,8 +3,7 @@
 A pure-pursuit path follower for FTC robots, built to be easy to read and quick to tune. You describe your
 hardware once, run **one** tuner OpMode, and drive. It works with a mecanum drivetrain and either a
 **goBILDA Pinpoint** or **two dead wheels + the Control Hub IMU**. It also runs your mechanisms alongside the
-path (subsystems, one scheduler, plain `switch` and `if` for the steps), so an autonomous is one readable file. Nothing in it
-sleeps: the follower and the odometry run from timers, and your OpMode loops never call `sleep()`. Built on FTC SDK 12.
+path (subsystems, one scheduler, plain `switch` and `if` for the steps), so an autonomous is one readable file. 
 
 > **Units everywhere: millimetres and degrees.** Heading is counter-clockwise positive, 0 to 360.
 > At heading 0: **+X is the robot's right, +Y is forward.** The robot starts an OpMode at (0, 0) facing 0.
@@ -479,7 +478,7 @@ if (robot.telemetryDue()) {                  // true about every 100 ms, false o
 }
 ```
 
-How it works, in words:
+How it works:
 
 - **The window.** `telemetryDue()` compares the clock with the last time a frame was sent and returns `true` only when
   at least 100 ms have passed (the interval can be changed but never below 50 ms). On a 100 Hz loop that is about one
@@ -522,8 +521,8 @@ see the effect live. It filters velocity only, never the pose, so paths are driv
 
 If you add [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) to your robot app, KodiPursuit feeds it by
 itself: `robot.update()` sends the robot's pose from the start (millimetres and degrees), its raw and filtered speed and
-the path status about 40 times a second, and lets the app edit your `@Config` values. You write no visualiser code. It
-shows `KodiConfig` and `RobotConfig` in its Config tab. Tell it where the robot starts on the field with one optional
+the path status about 40 times a second, and lets the app edit your `@Config` values.
+It shows `KodiConfig` and `RobotConfig` in its Config tab. Tell it where the robot starts on the field with one optional
 line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visualiser installed nothing happens.
 
 ## What it protects you from
@@ -585,7 +584,7 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visuali
   `robot.emergencyStop()`. The robot now also shuts itself down when the SDK reports that the OpMode ended.
 - **Removed:** the stand-alone `motorTest` OpMode; tuner test 1 does the same job.
 
-## Developing
+## Dev
 
 ```bash
 ./gradlew :TeamCode:assembleDebug                      # compile the library
@@ -615,10 +614,11 @@ The classes that talk to real hardware (the odometry timer, the drive, the IMU) 
 tuner test 8 (self-check). The examples you copy are in `templates/`. The original FTC SDK readme is kept in
 [doc/FTC_SDK_README.md](doc/FTC_SDK_README.md).
 
-## Credits
+## Acknowledgments & Credits
 
+* **Pure Pursuit Foundation:** Inspired by and adapted from the Pure Pursuit architecture developed by **Soiu Cristian-Ionuț** ([@xKristee29](https://github.com/xKristee29)) in [KodiFTC2025-2026](https://github.com/xKristee29/KodiFTC2025-2026).
 - **Pedro Pathing** inspired the tuning style (one OpMode with a menu of tests that tells you what to change) and the
   idea of declaring your drivetrain and localizer once as plain constants objects. No Pedro code is used.
 - **goBILDA** for the Pinpoint odometry computer; the library uses the driver that ships with the FTC SDK.
 - The write-cached motors, battery power budgeting, hub management, telemetry gate, scheduler and Kalman filter come
-  from the owner's own `ftclib`.
+  from UrsacheMihai from FTC TEAM KODIKAS ROBOTICS #24032.
