@@ -206,8 +206,7 @@ bot.follower
         .execute();              // start; returns immediately, the robot drives from a timer
 
 while (opModeIsActive() && bot.follower.busy()) {
-    bot.update();                // run the robot and print telemetry at 10 Hz
-    idle();                      // the SDK's way to give the CPU back; no sleep() anywhere
+    bot.update();                // run the robot and print telemetry at 10 Hz; no sleep() or idle() needed
 }
 bot.shutdown();                  // always last: stops the motors and the odometry timer
 ```
@@ -290,7 +289,6 @@ bot.follower.goTo(400, 0).goTo(900, 500, 90).execute();
 while (opModeIsActive() && bot.follower.busy()) {
     bot.update();
     if (bot.follower.nearTarget(200)) bot.intake.collect();     // start the intake while still gliding in
-    idle();
 }
 // here status() tells you why it ended: FINISHED is the good one
 ```
@@ -317,9 +315,8 @@ The auto itself is this, and **it is the part you edit**:
 MyRobot bot = new MyRobot(hardwareMap, telemetry);                  // all the setup
 ElapsedTime timer = new ElapsedTime();
 
-while (!isStarted() && !isStopRequested()) {
+while (opModeInInit()) {
     bot.initLoop();                                                 // shows problems while you wait
-    idle();
 }
 
 Step step = Step.GO_TO_PICKUP;
@@ -353,7 +350,6 @@ while (opModeIsActive() && step != Step.DONE) {
         case DONE:
             break;
     }
-    idle();
 }
 bot.shutdown();                                                     // mechanisms off, then everything stops
 ```
@@ -384,10 +380,12 @@ public final class RobotConfig {
     public static final class HardwareNames {
         public static final String INTAKE = "intake";          // the name in your Robot Configuration
     }
+
+    @Config                                                    // FTC Dashboard and KodiVisualizer list these
     public static final class IntakeConstants {
-        public static final boolean REVERSED = false;
-        public static final double COLLECT_POWER = 1.0;
-        public static final double EJECT_POWER = -0.8;
+        public static final boolean REVERSED = false;          // read once when the robot starts
+        public static double COLLECT_POWER = 1.0;              // editable while the OpMode runs
+        public static double EJECT_POWER = -0.8;
     }
 }
 ```
@@ -438,6 +436,9 @@ intake = new Intake(robot);
 lift = new Lift(robot);
 robot.add(lift, intake);
 ```
+
+Because the powers are `public static` and not `final` and carry `@Config`, you can change them from FTC Dashboard or
+KodiVisualizer while the OpMode runs; the new power is used the next time `collect()` or `eject()` is called.
 
 To test a mechanism on a laptop with no robot, build it with `new Intake(KodiMotor.detached())` and call `compute(dt)`
 and `writeActuators()` yourself (see `IntakeTest`).
@@ -490,7 +491,7 @@ How it works, in words:
 - **`robot.printTelemetry()` goes through the same window.** Call it between `telemetryDue()` and `sendTelemetry()` as above.
   If you would rather use ordinary `telemetry.addData(...)` calls, finish the loop with `robot.flushTelemetry()`
   instead of `telemetry.update()`: it sends the frame when the window is open and clears the lines when it is not.
-- **During init** `robot.initLoop()` uses the same gate and returns at once between frames, so the init loop just calls `idle()`.
+- **During init** `robot.initLoop()` uses the same gate and returns at once between frames, so the init loop is just `while (opModeInInit())`.
 - **Tested without a robot.** The gate counts frames sent and loops skipped, and its tests use a virtual clock.
 
 ## Predicted stop point
@@ -515,6 +516,14 @@ the sensor, so higher means smoother). Only their ratio really matters. Both sta
 both are above 0**; otherwise the raw velocity is used. Good first values are Q 0.1 and R 1; raise Q if the filtered speed
 lags behind real pushes, raise R if it is still jumpy. Tuner test 9 prints raw and filtered speed side by side so you can
 see the effect live. It filters velocity only, never the pose, so paths are driven exactly as before.
+
+## KodiVisualizer (optional)
+
+If you add [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) to your robot app, KodiPursuit feeds it by
+itself: `robot.update()` sends the robot's pose from the start (millimetres and degrees), its raw and filtered speed and
+the path status about 40 times a second, and lets the app edit your `@Config` values. You write no visualiser code. It
+shows `KodiConfig` and `RobotConfig` in its Config tab. Tell it where the robot starts on the field with one optional
+line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visualiser installed nothing happens.
 
 ## What it protects you from
 
@@ -570,8 +579,8 @@ see the effect live. It filters velocity only, never the pose, so paths are driv
 - **Constants objects:** declare `DriveConstants` and `PinpointConstants` / `TwoWheelConstants` once and pass them to
   `.drive(...)` and `.localizer(...)`; the long builder form still works.
 - **No more `sleep()`.** The follower and the odometry run from timers (`ScheduledExecutorService`), `robot.update()` and
-  `robot.initLoop()` pace themselves, and your OpMode loops call `idle()`. Tuner self-check waits are timers too.
-- **New:** `follower.busy()` and `follower.nearTarget(radiusMm)`, an emergency stop in the tuner (START), and
+  `robot.initLoop()` pace themselves, and your OpMode loops need no `idle()` (the SDK's `opModeIsActive()` already yields once per loop). Tuner self-check waits are timers too.
+- **New:** KodiVisualizer is fed automatically when it is installed, `RobotConfig` powers are editable at run time, `follower.busy()` and `follower.nearTarget(radiusMm)`, an emergency stop in the tuner (START), and
   `robot.emergencyStop()`. The robot now also shuts itself down when the SDK reports that the OpMode ended.
 - **Removed:** the stand-alone `motorTest` OpMode; tuner test 1 does the same job.
 

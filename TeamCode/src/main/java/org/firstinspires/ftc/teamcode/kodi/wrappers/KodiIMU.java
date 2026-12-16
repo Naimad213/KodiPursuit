@@ -22,7 +22,6 @@ public class KodiIMU {
     public static final String DEFAULT_NAME = "imu";
 
     public IMU imu;
-    private int multiplier = 1;
 
     public KodiIMU(HardwareMap hw,
                    RevHubOrientationOnRobot.LogoFacingDirection logoFacing,
@@ -73,13 +72,9 @@ public class KodiIMU {
         return true;
     }
 
-    public void invertGyro() {
-        multiplier *= -1;
-    }
-
     public double getAbsoluteHeading() {
         YawPitchRollAngles angles = imu.getRobotYawPitchRollAngles();
-        return angles.getYaw(AngleUnit.DEGREES) * multiplier;
+        return angles.getYaw(AngleUnit.DEGREES);
     }
 
     public void reset() {

@@ -55,4 +55,17 @@ public class IntakeTest {
         tick();
         assertEquals(RobotConfig.IntakeConstants.COLLECT_POWER, motor.getPower(), 1e-9);
     }
+
+    @Test
+    public void aChangedConfigPowerIsUsedByTheNextCollect() {
+        double original = RobotConfig.IntakeConstants.COLLECT_POWER;
+        try {
+            RobotConfig.IntakeConstants.COLLECT_POWER = 0.4;
+            intake.collect();
+            tick();
+            assertEquals(0.4, motor.getPower(), 1e-9);
+        } finally {
+            RobotConfig.IntakeConstants.COLLECT_POWER = original;
+        }
+    }
 }

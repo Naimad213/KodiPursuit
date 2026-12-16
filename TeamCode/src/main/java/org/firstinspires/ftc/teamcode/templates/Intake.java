@@ -71,8 +71,4 @@ public final class Intake extends KodiSubsystem {
     public void writeActuators() {
         motor.flush(lastDt);
     }
-
-    public KodiMotor getMotor() {
-        return motor;
-    }
 }

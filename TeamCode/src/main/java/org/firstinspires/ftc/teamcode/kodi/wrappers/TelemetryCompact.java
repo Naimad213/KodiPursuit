@@ -414,10 +414,10 @@ public final class TelemetryCompact {
             return;
         }
         if (telemetry != null) {
-            telemetry.addData(caption, value ? "true" : "false");
+            telemetry.addData(caption, Boolean.toString(value));
         } else {
             StringBuilder sb = acquireSlot(caption);
-            sb.append(value ? "true" : "false");
+            sb.append(value);
         }
     }
 

@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.kodi.builders;
 
 import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
 import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfigException;
-import org.firstinspires.ftc.teamcode.kodi.utils.KodiHardware;
 import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiIMU;
 import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiLocalizationHardware;
 import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiMecanumDrive;
@@ -10,7 +9,6 @@ import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiPathing;
 import org.firstinspires.ftc.teamcode.kodi.wrappers.NullPursuit;
 import org.firstinspires.ftc.teamcode.kodi.wrappers.PowerBudgeter;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
@@ -120,11 +118,6 @@ public class KodiBuilder {
         }
         locConfigured = true;
         return true;
-    }
-
-    public KodiBuilder enableAutoBulkReads() {
-        KodiHardware.setAllBulkCaching(hw, LynxModule.BulkCachingMode.AUTO, errors);
-        return this;
     }
 
     public KodiBuilder withBudgeter(PowerBudgeter budgeter) {

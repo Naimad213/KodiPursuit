@@ -64,12 +64,11 @@ public abstract class KodiTuner extends LinearOpMode {
             List<TunerTest> tests = builtInTests();
             tests.addAll(extraTests());
 
-            while (!isStarted() && !isStopRequested()) {
+            while (opModeInInit()) {
                 telemetry.addLine(robot.isOk() ? "KodiTuner ready. Press play. START = emergency stop"
                         : "KodiTuner: FIX THESE FIRST, then re-init");
                 robot.printTelemetry();
                 robot.flushTelemetry();
-                idle();
             }
             if (isStopRequested()) return;
 
@@ -109,7 +108,6 @@ public abstract class KodiTuner extends LinearOpMode {
                 prevUp = up; prevDown = down; prevA = a; prevBack = back;
                 robot.update();
                 robot.flushTelemetry();
-                idle();
             }
         } finally {
             try {

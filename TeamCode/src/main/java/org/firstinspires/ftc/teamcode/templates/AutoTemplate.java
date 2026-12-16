@@ -27,9 +27,8 @@ public class AutoTemplate extends LinearOpMode {
         MyRobot bot = new MyRobot(hardwareMap, telemetry);
         ElapsedTime timer = new ElapsedTime();
         try {
-            while (!isStarted() && !isStopRequested()) {
+            while (opModeInInit()) {
                 bot.initLoop();
-                idle();
             }
 
             Step step = Step.GO_TO_PICKUP;
@@ -38,10 +37,7 @@ public class AutoTemplate extends LinearOpMode {
             while (opModeIsActive() && step != Step.DONE) {
                 bot.update();
 
-                if (bot.follower.status() == PathStatus.NOT_TUNED) {
-                    idle();
-                    continue;
-                }
+                if (bot.follower.status() == PathStatus.NOT_TUNED) continue;
 
                 switch (step) {
                     case GO_TO_PICKUP:
@@ -78,7 +74,6 @@ public class AutoTemplate extends LinearOpMode {
                     case DONE:
                         break;
                 }
-                idle();
             }
         } finally {
             bot.shutdown();

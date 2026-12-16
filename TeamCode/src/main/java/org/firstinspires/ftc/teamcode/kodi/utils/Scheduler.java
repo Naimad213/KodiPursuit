@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.kodi.utils;
 
 import org.firstinspires.ftc.teamcode.kodi.interfaces.Subsystem;
+import java.util.Arrays;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 
@@ -120,7 +121,7 @@ public final class Scheduler {
     }
 
     public void reset() {
-        for (int i = 0; i < MAX_SUBSYSTEMS; i++) subsystems[i] = null;
+        Arrays.fill(subsystems, null);
         subsystemCount = 0;
         tickCount = 0L;
         lastTime = Double.NaN;

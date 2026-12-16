@@ -33,8 +33,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * The one-stop entry point: tell it what hardware you have, then drive. Units are millimetres and degrees. Build it with
  * {@link Builder}: {@code drive(DriveConstants)} and {@code localizer(PinpointConstants or TwoWheelConstants)} (the
  * library works out in the background how to read the position from whichever you pass), or the long form
- * {@code mecanum}, {@code reverseMotors}, {@code pinpoint} / {@code twoWheel}; {@code servoPowerInjector} and
- * {@code manageHubs} tune the battery model and hub handling, and {@code strict} makes {@code build} throw one
+ * {@code mecanum}, {@code reverseMotors}, {@code pinpoint} / {@code twoWheel}; {@code startPose} (optional: where on the field the robot starts, in millimetres and degrees, for KodiVisualizer),
+ * {@code servoPowerInjector} and {@code manageHubs} tune the battery model and hub handling, and {@code strict} makes {@code build} throw one
  * {@link KodiConfigException} instead of returning a safe robot that lists every problem on telemetry.
  * It owns motor write caching and battery compensation, the hub bulk reads (MANUAL, cleared by the odometry timer so your
  * loop does not have to, restored to AUTO by {@code shutdown}), the odometry timer, the subsystem scheduler and the 10 Hz
@@ -60,6 +60,7 @@ public final class KodiRobot {
     private final AtomicBoolean shutDown = new AtomicBoolean(false);
     private volatile boolean stopped = false;
     private OpModeGuard guard;
+    private final VisualizerBridge visualizer = new VisualizerBridge();
     private final KodiPursuit follower;
     private final KodiMecanumDrive drive;
     private final KodiLocalizationHardware localization;
@@ -204,6 +205,7 @@ public final class KodiRobot {
         if (now - lastUpdateNs < UPDATE_PERIOD_NS) return false;
         lastUpdateNs = now;
         scheduler.update();
+        visualizer.send(pose(), motion(), follower.status().name());
         return true;
     }
 
@@ -338,6 +340,8 @@ public final class KodiRobot {
         private boolean externalServoInjector = true;
         private boolean hubManagement = true;
         private boolean lenient = true;
+        private boolean hasStartPose = false;
+        private double startX, startY, startHeading;
         private final List<String> setupNotes = new ArrayList<>();
 
         public Builder(HardwareMap hardwareMap, Telemetry telemetry) {
@@ -445,6 +449,14 @@ public final class KodiRobot {
             return this;
         }
 
+        public Builder startPose(double xMm, double yMm, double headingDegrees) {
+            hasStartPose = true;
+            startX = xMm;
+            startY = yMm;
+            startHeading = headingDegrees;
+            return this;
+        }
+
         public Builder strict() {
             this.lenient = false;
             return this;
@@ -495,13 +507,18 @@ public final class KodiRobot {
             if (!problems.isEmpty()) {
                 if (hub != null) restoreAutoBulkReads(hw);
                 if (!lenient) throw new KodiConfigException(problems);
-                return new KodiRobot(new NullPursuit(telemetry, problems), null, null, hub, budgeter,
-                        telemetry, hw, problems);
+                return withStart(new KodiRobot(new NullPursuit(telemetry, problems), null, null, hub, budgeter,
+                        telemetry, hw, problems));
             }
 
             KodiPursuit follower = b.build();
-            return new KodiRobot(follower, b.getDrive(), b.getLocalization(), hub, budgeter, telemetry, hw,
-                    new ArrayList<String>());
+            return withStart(new KodiRobot(follower, b.getDrive(), b.getLocalization(), hub, budgeter, telemetry, hw,
+                    new ArrayList<String>()));
+        }
+
+        private KodiRobot withStart(KodiRobot robot) {
+            if (hasStartPose) robot.visualizer.startAt(startX, startY, startHeading);
+            return robot;
         }
     }
 }

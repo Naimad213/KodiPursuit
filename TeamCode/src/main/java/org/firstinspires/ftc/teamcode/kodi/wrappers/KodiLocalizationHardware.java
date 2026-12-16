@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Localization from a goBILDA Pinpoint, or from two dead wheels plus the Control Hub IMU. Positions are in
@@ -60,7 +61,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
     private volatile boolean ready = false;
     private volatile boolean healthy = true;
     private volatile String lastProblem = "";
-    private volatile long updateCount = 0;
+    private final AtomicLong updateCount = new AtomicLong();
     private boolean pinpointForwardIsX = false;
     private int failures = 0;
 
@@ -91,7 +92,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
     }
 
     public long getUpdateCount() {
-        return updateCount;
+        return updateCount.get();
     }
 
     public void setPreUpdate(Runnable preUpdate) {
@@ -239,7 +240,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
         motion = new MotionState(pose, rawVx, rawVy, omegaDeg, filtVx, filtVy,
                 new Point(glideOut[0], glideOut[1], pose.theta));
         ready = true;
-        updateCount++;
+        updateCount.incrementAndGet();
     }
 
     @Override
