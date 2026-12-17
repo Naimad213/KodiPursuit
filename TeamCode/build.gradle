@@ -12,6 +12,14 @@ android {
     defaultConfig {
         minSdk 24
         targetSdk 34
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles 'proguard-rules.pro'
+        }
     }
 
     compileOptions {
@@ -50,18 +58,29 @@ dependencies {
 }
 
 // ==========================================
-// CONFIGURAREA PENTRU JITPACK
+// PUBLICARE: DOAR BINARUL OBFUSCAT (R8), CODUL SURSA RAMANE PRIVAT
+// ./gradlew :TeamCode:publishReleasePublicationToKodiRepository  ->  TeamCode/build/maven
 // ==========================================
 afterEvaluate {
+    tasks.named('compileReleaseJavaWithJavac') {
+        exclude '**/templates/**'
+    }
+
     publishing {
         publications {
             release(MavenPublication) {
 
                 from components.release
 
-                groupId = 'com.github.Naimad213' // Ex: com.github.GavrilaFanel
-                artifactId = 'KodiPursuit'             // Numele exact al repository-ului tău de pe GitHub
-                version = '1.0.3'
+                groupId = 'io.github.naimad213'
+                artifactId = 'kodipursuit'
+                version = '1.1.0'
+            }
+        }
+        repositories {
+            maven {
+                name = 'Kodi'
+                url = layout.buildDirectory.dir('maven')
             }
         }
     }

@@ -1,0 +1,1 @@
+-keep class org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig { public static <fields>; }

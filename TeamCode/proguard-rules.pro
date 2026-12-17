@@ -1,0 +1,21 @@
+-keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions,*Annotation*
+-repackageclasses 'kodi.x'
+-dontwarn com.acmerobotics.**
+-dontwarn com.kodivisualizer.**
+
+-keep public class org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot$Builder { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.wrappers.KodiMotor { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.builders.DriveConstants { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.builders.PinpointConstants { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.builders.TwoWheelConstants { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.interfaces.KodiSubsystem { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.utils.Point { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.utils.MotionState { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig { public *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.utils.KodiConfigException { public *; }
+-keep public enum org.firstinspires.ftc.teamcode.kodi.utils.PathStatus { *; }
+-keep public enum org.firstinspires.ftc.teamcode.kodi.utils.MotorTier { *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner { public protected *; }
+-keep public class org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner$TunerTest { public protected *; }

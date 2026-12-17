@@ -26,16 +26,22 @@ Follow the steps in order. Each one ends with how to tell it worked.
 
 ## Step 1: Install
 
-Add the library from JitPack in your `build.dependencies.gradle`. FTC Dashboard must also be a dependency (it is
-in the stock FTC project); the tuning values show up there.
+Add the library in your `build.dependencies.gradle`. It is published as a compiled library (no source code) in its own
+Maven folder. FTC Dashboard must also be a dependency (it is in the stock FTC project); the tuning values show up there.
 
 ```groovy
+repositories {
+    maven { url 'https://naimad213.github.io/KodiPursuit-maven/maven' }
+}
 dependencies {
-    implementation 'com.github.Naimad213:KodiPursuit:1.0.3'
+    implementation 'io.github.naimad213:kodipursuit:1.1.0'
 }
 ```
 
-**Worked when:** the project syncs and `import org.firstinspires.ftc.teamcode.kodi.KodiRobot;` resolves.
+The example files used in the steps below (`MyRobot`, `RobotConfig`, `Intake`, `AutoTemplate`, `TunerTemplate`) are in
+the `templates` folder of the same repository; copy them into your TeamCode.
+
+**Worked when:** the project syncs and `import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;` resolves.
 
 ## Step 2: Name your hardware
 
@@ -458,7 +464,7 @@ give the mechanism your robot cannot do without (a shooter, a lift) the lowest i
 Each loop runs four stages in a fixed order, the same for every subsystem: `readSensors`, then `compute`, then the
 power-budget step, then `writeActuators`. A beginner only needs `compute` (decide the power) and `writeActuators` (one
 line). Add `readSensors` when you have a sensor to read. Nothing is allocated during a loop, and a subsystem that
-throws is recorded while the rest keep running. See [docs/SCHEDULER.md](docs/SCHEDULER.md).
+throws is recorded while the rest keep running.
 
 ## Step 9: Telemetry at 10 Hz
 
