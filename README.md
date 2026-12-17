@@ -568,9 +568,6 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visuali
 - **From the centimetre version:** every length moved to millimetres. Multiply your old `targetR`, `hBr`, `vBr`,
   `toleranceXY` and every `goTo(x, y)` coordinate by 10. `TICKS_TO_CM_GOBILDA` is now `TICKS_PER_MM` (19.894 for
   the goBILDA 4-bar pod). `execute()` now clears the queued points, so the next chain starts fresh.
-- **The command system is gone.** `Command`, `Commands`, `CommandBase`, `StateMachine`, `Trigger`, `KodiPursuit.asCommand()`,
-  scheduler lanes and default commands were removed: a mechanism is a `KodiSubsystem` with plain methods, and an autonomous is a
-  `switch` over steps.
 - **`velocityFilter` became the Kalman filter** (`kalmanQ`, `kalmanR`; both 0 = no filtering). `MotionMath.lowPass` is gone.
 - **Pursuit values and `TICKS_PER_MM` now default to 0** and an untuned follower ends in `NOT_TUNED` instead of
   driving. Copy your tuned numbers into your OpMode (Step 5) or the Dashboard.
@@ -582,7 +579,7 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visuali
   `robot.initLoop()` pace themselves, and your OpMode loops need no `idle()` (the SDK's `opModeIsActive()` already yields once per loop). Tuner self-check waits are timers too.
 - **New:** KodiVisualizer is fed automatically when it is installed, `RobotConfig` powers are editable at run time, `follower.busy()` and `follower.nearTarget(radiusMm)`, an emergency stop in the tuner (START), and
   `robot.emergencyStop()`. The robot now also shuts itself down when the SDK reports that the OpMode ended.
-- **Removed:** the stand-alone `motorTest` OpMode; tuner test 1 does the same job.
+
 
 ## Dev
 
