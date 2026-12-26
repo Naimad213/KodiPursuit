@@ -1,9 +1,9 @@
 package org.firstinspires.ftc.teamcode.kodi.utils;
 
-import com.acmerobotics.dashboard.config.Config;
+import com.kodivisualizer.Config;
 
 /**
- * Live-tunable constants shown in FTC Dashboard. Units: millimetres, degrees, seconds. {@code TICKS_PER_MM} is the
+ * Live-tunable constants shown in KodiVisualizer. Units: millimetres, degrees, seconds. {@code TICKS_PER_MM} is the
  * two-wheel encoder scale and, like every value here, starts at 0 until the team sets it (goBILDA 4-bar pod 19.894;
  * for another wheel it is ticks per revolution / (pi * wheel diameter in mm)). {@code targetR} / {@code targetT} are the lookahead (keep targetT above 1.5); {@code hV hA hBr},
  * {@code vV vA vBr}, {@code rV rA rBr} are max power, acceleration per second and brake distance (mm, degrees for

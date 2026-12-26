@@ -1,6 +1,6 @@
 package org.firstinspires.ftc.teamcode.templates;
 
-import com.acmerobotics.dashboard.config.Config;
+import com.kodivisualizer.Config;
 
 /**
  * Every value your mechanisms use that you might want to change, in one place so no subsystem has a number or a name
@@ -8,7 +8,7 @@ import com.acmerobotics.dashboard.config.Config;
  * direction of each mechanism ({@code IntakeConstants}). Add one nested class per mechanism. The drivetrain and the
  * localization are not here, they live in the constants at the top of {@link MyRobot}. A hardware name cannot change
  * while the robot runs, so those stay {@code final}. The powers are {@code public static} and not {@code final} on
- * purpose, with the {@code @Config} mark: FTC Dashboard and KodiVisualizer list them and let you edit them while the
+ * purpose, with the {@code @Config} mark: KodiVisualizer lists them and lets you edit them while the
  * OpMode runs (the new power is used the next time {@code collect()} or {@code eject()} is called; {@code REVERSED} is
  * read once when the robot starts). Nothing here moves a robot by itself: the intake only spins when your OpMode calls
  * {@code collect()} or {@code eject()}.

@@ -28,7 +28,7 @@ import java.util.List;
  * The whole on-robot tuning toolkit in one class: an OpMode that walks you through set-up, with every result shown on
  * the Driver Station telemetry (sent at most 10 times a second). Subclass it and implement {@code setup} to return your
  * {@link KodiRobot.Builder}; override {@code extraTests} to add your own {@link TunerTest}s. D-pad up/down chooses, A
- * starts a test, BACK returns to the menu. Tune values live in FTC Dashboard under KodiConfig. A wrong hardware name is
+ * starts a test, BACK returns to the menu. Tune values live in KodiVisualizer under KodiConfig. A wrong hardware name is
  * shown on screen instead of crashing. The tests, in tuning order: 1 motor directions, 2 localization check (push the
  * robot by hand), 3 forward speed, 4 strafe speed, 5 heading, 6 square plus heading, 7 glide calibration, 8 self-check
  * (no movement), 9 Kalman velocity (raw against filtered speed live, to set kalmanQ / kalmanR). Tests 3 to 6 drive a path,
@@ -267,12 +267,12 @@ public abstract class KodiTuner extends LinearOpMode {
             KodiPursuit f = r.follower();
 
             if (!running) {
-                t.addLine("Clear space around the robot, then press A to run. Edit KodiConfig in FTC Dashboard "
+                t.addLine("Clear space around the robot, then press A to run. Edit KodiConfig in KodiVisualizer "
                         + "between runs.");
                 KodiConfig.fill(params);
                 String missing = params.missing();
                 if (!missing.isEmpty()) {
-                    t.addLine("NOT TUNED: " + missing + " are 0. Set them above 0 in FTC Dashboard (KodiConfig); "
+                    t.addLine("NOT TUNED: " + missing + " are 0. Set them above 0 in KodiVisualizer (KodiConfig); "
                             + "try 0.2 for the max powers, and a small distance such as 300 for targetR.");
                 } else if (a) {
                     double[] target = queue(f, p, run++);
@@ -316,7 +316,7 @@ public abstract class KodiTuner extends LinearOpMode {
 
         @Override public String instructions() {
             return "Drives 1000 mm and back each run. Tune " + (kind == TuningAdvice.Kind.FORWARD ? "vV/vA/vBr" : "hV/hA/hBr")
-                    + " in the Dashboard. Start with a low max speed, raise it until it overshoots, then raise the brake distance.";
+                    + " in KodiVisualizer. Start with a low max speed, raise it until it overshoots, then raise the brake distance.";
         }
 
         @Override protected TuningAdvice.Kind kind() { return kind; }
@@ -334,7 +334,7 @@ public abstract class KodiTuner extends LinearOpMode {
         @Override public String name() { return "5. Tune heading (rV rA rBr)"; }
 
         @Override public String instructions() {
-            return "Turns 90 degrees left, then right, in place. Tune rV/rA/rBr in the Dashboard.";
+            return "Turns 90 degrees left, then right, in place. Tune rV/rA/rBr in KodiVisualizer.";
         }
 
         @Override protected TuningAdvice.Kind kind() { return TuningAdvice.Kind.HEADING; }
@@ -388,7 +388,7 @@ public abstract class KodiTuner extends LinearOpMode {
         @Override public String instructions() {
             return "Needs about 1.5 m of free space. A = drive for 0.6 s at half power, cut the power and measure "
                     + "how far it coasts. Runs go forward, sideways, backwards, sideways. The hint tells you what to "
-                    + "set glideDecelFwd / glideDecelStrafe to in the Dashboard.";
+                    + "set glideDecelFwd / glideDecelStrafe to in KodiVisualizer.";
         }
 
         @Override public void start(KodiRobot r) {

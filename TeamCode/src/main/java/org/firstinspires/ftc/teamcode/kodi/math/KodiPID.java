@@ -8,7 +8,7 @@ import java.util.function.DoubleSupplier;
  * {@code out = clamp(atan(filteredError * (pi/2 / brakeDist)) * speed, -maxV, maxV)}. Far from the target the output
  * is the (ramping) max speed; inside {@code brakeDist} it falls off smoothly to zero. Error and {@code brakeDist} share
  * a unit (mm for X/Y, degrees for rotation). The error goes through an EMA filter, every input is sanitised (the brake
- * distance and acceleration have minimums, non-finite errors count as 0) so a bad Dashboard value such as
+ * distance and acceleration have minimums, non-finite errors count as 0) so a bad tuning value such as
  * {@code brakeDist = 0} can never produce NaN, and {@code reset} restarts the ramp and the filter. The clock is
  * injectable for tests.
  */

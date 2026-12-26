@@ -27,8 +27,8 @@ The keep rules in `TeamCode/proguard-rules.pro` leave the public API readable: `
 renamed to a letter and moved into one package, so the math and the structure of the folders are not visible. The
 `templates` are left out of the library on purpose: teams copy them from the public repository.
 
-Add a new class to the keep rules if a team has to call it. A new `@Config` class needs its fields kept, otherwise FTC
-Dashboard and KodiVisualizer will show scrambled names.
+Add a new class to the keep rules if a team has to call it. A new `@Config` class needs its fields kept, otherwise
+KodiVisualizer will show scrambled names.
 
 A determined person can still decompile the library and read obfuscated code. This removes the source and the readable
 names; it is not encryption.

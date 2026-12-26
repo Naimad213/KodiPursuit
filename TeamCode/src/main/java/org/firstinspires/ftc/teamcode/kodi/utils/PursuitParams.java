@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.kodi.utils;
 
 /**
- * Plain snapshot of every pursuit tuning value (no FTC / Dashboard dependency, so the controller stays testable on a
+ * Plain snapshot of every pursuit tuning value (no FTC / KodiVisualizer dependency, so the controller stays testable on a
  * normal JVM). Units: millimetres, degrees, seconds, motor power [0..1]. Lookahead radius {@code targetR} (also the
  * "close enough" radius for intermediate waypoints) and gain {@code targetT}; per axis max power, acceleration (power per
  * second) and brake distance (mm, degrees for rotation) for horizontal, vertical and rotation; precision tolerances;
@@ -10,7 +10,7 @@ package org.firstinspires.ftc.teamcode.kodi.utils;
  * sets its own numbers. {@link #missing()} lists the values that must be above 0 before a path may drive (the follower
  * then ends in {@code NOT_TUNED}); {@code timeoutSec}, {@code kalmanQ} / {@code kalmanR} and the glide decelerations may stay 0
  * (no timeout, unfiltered velocity while either Kalman value is 0, predicted stop = current pose).
- * {@link KodiConfig#fill(PursuitParams)} copies the live Dashboard values into one of these.
+ * {@link KodiConfig#fill(PursuitParams)} copies the live KodiVisualizer values into one of these.
  */
 public final class PursuitParams {
     public double targetR;

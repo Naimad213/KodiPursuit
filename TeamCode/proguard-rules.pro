@@ -1,6 +1,5 @@
 -keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions,*Annotation*
 -repackageclasses 'kodi.x'
--dontwarn com.acmerobotics.**
 -dontwarn com.kodivisualizer.**
 
 -keep public class org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot { public *; }

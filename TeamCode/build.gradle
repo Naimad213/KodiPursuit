@@ -7,11 +7,11 @@ plugins {
 
 android {
     namespace 'org.firstinspires.ftc.teamcode' // Lasă-l așa dacă aici e codul tău, sau schimbă cu pachetul tău
-    compileSdk 34 // Sau versiunea curentă pe care o ai în proiect
+    compileSdk 30
 
     defaultConfig {
         minSdk 24
-        targetSdk 34
+        targetSdk 28
         consumerProguardFiles 'consumer-rules.pro'
     }
 
@@ -46,15 +46,15 @@ dependencies {
     compileOnly 'org.firstinspires.ftc:Hardware:12.0.0'
     compileOnly 'org.firstinspires.ftc:FtcCommon:12.0.0'
 
-    // Deoarece ai folosit @Config în KodiConfig, avem nevoie de Dashboard
-    compileOnly 'com.acmerobotics.dashboard:dashboard:0.6.0'
+    // @Config in KodiConfig comes from KodiVisualizer
+    compileOnly 'io.github.naimad213:kodivisualizer:1.1.0'
 
     // JVM unit tests (./gradlew :TeamCode:testDebugUnitTest)
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.firstinspires.ftc:RobotCore:12.0.0'
     testImplementation 'org.firstinspires.ftc:Hardware:12.0.0'
     testImplementation 'org.firstinspires.ftc:FtcCommon:12.0.0'
-    testImplementation 'com.acmerobotics.dashboard:dashboard:0.6.0'
+    testCompileOnly 'io.github.naimad213:kodivisualizer-core:1.1.0'
 }
 
 // ==========================================
