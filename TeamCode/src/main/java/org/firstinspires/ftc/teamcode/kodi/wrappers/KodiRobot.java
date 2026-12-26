@@ -51,6 +51,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * twice, and the robot also runs it by itself when the SDK reports that the OpMode ended (Stop button, lost connection,
  * crash). {@code emergencyStop} kills the path and zeroes every motor at once and keeps {@code update} from restarting
  * anything.
+ * The OpMode thread claims the shutdown first with an atomic flag (no lock, so it never waits on the SDK thread that
+ * runs the OpMode guard), then lets the subsystems write their off state once, then tears everything down; once claimed,
+ * the guard's own call and {@code update()} return at once, so nothing zeroes the motors while subsystems still write.
  */
 public final class KodiRobot {
     private static final long UPDATE_PERIOD_NS = 5_000_000L;
@@ -262,12 +265,6 @@ public final class KodiRobot {
         }
     }
 
-    /**
-     * The OpMode thread claims the shutdown first (an atomic flag, no lock, so it can never wait on the SDK thread that
-     * runs {@link OpModeGuard}), then lets the subsystems write their off state once, then tears everything down. Once
-     * claimed, the guard's own call and {@code update()} return at once, so nothing zeroes the motors while the
-     * subsystems are still writing.
-     */
     public void shutdown() {
         if (!shutDown.compareAndSet(false, true)) return;
         if (!stopped) scheduler.tick(0);

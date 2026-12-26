@@ -41,8 +41,6 @@ public class VelocityEstimatorTest {
         assertFalse(v.update(0.0105, 10.5, 0, 0));
         assertEquals(1000, v.vx, 1e-9);
 
-        // 20 ms after the reference (t = 0.010) the robot is 20 mm further: 1000 mm/s, not 20 mm / 10 ms = 2000
-        // and not 9.5 mm / 20 ms = 475 (which is what a moved time reference with a stale pose reference would give).
         assertTrue(v.update(0.030, 30, 0, 0));
         assertEquals(1000, v.vx, 1e-9);
     }

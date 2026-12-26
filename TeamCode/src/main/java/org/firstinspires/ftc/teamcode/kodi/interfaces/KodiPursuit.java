@@ -11,7 +11,9 @@ import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
  * {@code finished()} is true when no path runs, {@code busy()} is its opposite, {@code nearTarget(r)} is true when the robot is
  * about to stop within r mm of the path's last waypoint, {@code status()} says how the last one ended, {@code waypointIndex()} is
  * the waypoint being chased (-1 if none ran), {@code kill()} stops the path and the robot, and {@code shutdown()} also
- * stops the odometry timer (call it at the end of the OpMode).
+ * stops the odometry timer (call it at the end of the OpMode). {@code lockout()} stops the path like {@code kill()} and makes
+ * every later {@code execute()} do nothing; an emergency stop uses it so a step-by-step autonomous cannot start its next
+ * path afterwards.
  */
 public abstract class KodiPursuit {
     public KodiPursuit() {
@@ -37,10 +39,6 @@ public abstract class KodiPursuit {
 
     public abstract void kill();
 
-    /**
-     * Stops the path like {@code kill()} and makes every later {@code execute()} do nothing. Used by an emergency stop,
-     * so a step-by-step autonomous cannot start its next path afterwards. The default is a plain {@code kill()}.
-     */
     public void lockout() {
         kill();
     }

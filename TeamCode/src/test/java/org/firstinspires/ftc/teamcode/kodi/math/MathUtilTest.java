@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+/** Checks MathUtil angle wrapping, deadband and interpolation helpers, including NaN and infinite inputs. */
 public class MathUtilTest {
     @Test
     public void angleHelpersHandleWrapAndNonFiniteInputs() {
