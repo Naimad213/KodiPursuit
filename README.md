@@ -25,16 +25,24 @@ Follow the steps in order. Each one ends with how to tell it worked.
 
 ## Step 1: Install
 
-Add the library from JitPack in your `build.dependencies.gradle`. FTC Dashboard must also be a dependency (it is
-in the stock FTC project); the tuning values show up there.
+Add the library in your `build.dependencies.gradle`. It is published as a compiled library (no source code) in its own
+Maven folder. Add [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) alongside it to edit tuning values live and watch your robot on the field:
 
 ```groovy
+repositories {
+    maven { url 'https://naimad213.github.io/KodiPursuit-maven/maven' }
+    maven { url 'https://naimad213.github.io/KodiVisualiser/maven' }
+}
 dependencies {
-    implementation 'com.github.Naimad213:KodiPursuit:2.0.0'
+    implementation 'io.github.naimad213:kodipursuit:1.1.0'
+    implementation 'io.github.naimad213:kodivisualizer:1.1.0'
 }
 ```
 
-**Worked when:** the project syncs and `import org.firstinspires.ftc.teamcode.kodi.KodiRobot;` resolves.
+The example files used in the steps below (`MyRobot`, `RobotConfig`, `Intake`, `AutoTemplate`, `TunerTemplate`) are in
+the `templates` folder of the same repository; copy them into your TeamCode.
+
+**Worked when:** the project syncs and `import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;` resolves.
 
 ## Step 2: Name your hardware
 
@@ -157,7 +165,7 @@ START + A also binds a gamepad, so bind your gamepads during init, before pressi
 | 8. Self-check | Robot still; no movement | Battery, odometry alive, motor write caching, follower, subsystem order and rest-state sanity |
 | 9. Kalman velocity | Push or drive the robot and watch raw against filtered speed | `kalmanQ`, `kalmanR` (see [the Kalman filter](#the-kalman-velocity-filter)) |
 
-Every result is printed on the Driver Station telemetry, not in a log. Edit numbers **live** in FTC Dashboard under `KodiConfig` and run the same test again. After each run the tuner
+Every result is printed on the Driver Station telemetry, not in a log. Edit numbers **live** in KodiVisualizer under `KodiConfig` and run the same test again. After each run the tuner
 tells you what to change, for example "Overshot by 120 mm: raise vBr or lower vV".
 
 **Worked when:** test 8 shows every line passing.
@@ -167,13 +175,13 @@ tells you what to change, for example "Overshot by 120 mm: raise vBr or lower vV
 **Every value starts at 0 on purpose.** Gearing, wheels and pulleys differ on every robot, so the library ships no
 numbers that could push your drivetrain harder than it should go. Until `vV`, `hV`, `rV`, their accelerations `vA`, `hA`, `rA`, `targetR`, `targetT`,
 `toleranceXY` and `toleranceR` are above 0 the follower refuses to drive: the path ends at once with the status
-`NOT_TUNED`, the wheels stay still, and the Driver Station says which values are missing. Set them in FTC Dashboard
+`NOT_TUNED`, the wheels stay still, and the Driver Station says which values are missing. Set them in KodiVisualizer
 (`KodiConfig`) while you tune. Safe first values, to be raised one at a time: max powers (`vV hV rV`) 0.2, accelerations
 (`vA hA rA`) 0.5, brake distances 300 mm (30 degrees for `rBr`), `targetR` 250, `targetT` 2, tolerances 30 mm and
 3 degrees. For a typical mid-size robot the tuned numbers end up around 0.7 / 1.0 / 300 for forward and strafe and
 0.3 / 0.5 / 30 for rotation, but yours will differ.
 
-Dashboard edits are lost when the app restarts. Copy the final values into your code once, at the top of your OpMode:
+KodiVisualizer edits are lost when the app restarts. Copy the final values into your code once, at the top of your OpMode:
 
 ```java
 KodiConfig.setPursuitConstants(
@@ -381,7 +389,7 @@ public final class RobotConfig {
         public static final String INTAKE = "intake";          // the name in your Robot Configuration
     }
 
-    @Config                                                    // FTC Dashboard and KodiVisualizer list these
+    @Config                                                    // KodiVisualizer lists these
     public static final class IntakeConstants {
         public static final boolean REVERSED = false;          // read once when the robot starts
         public static double COLLECT_POWER = 1.0;              // editable while the OpMode runs
@@ -437,7 +445,7 @@ lift = new Lift(robot);
 robot.add(lift, intake);
 ```
 
-Because the powers are `public static` and not `final` and carry `@Config`, you can change them from FTC Dashboard or
+Because the powers are `public static` and not `final` and carry `@Config`, you can change them from
 KodiVisualizer while the OpMode runs; the new power is used the next time `collect()` or `eject()` is called.
 
 To test a mechanism on a laptop with no robot, build it with `new Intake(KodiMotor.detached())` and call `compute(dt)`
@@ -458,7 +466,7 @@ give the mechanism your robot cannot do without (a shooter, a lift) the lowest i
 Each loop runs four stages in a fixed order, the same for every subsystem: `readSensors`, then `compute`, then the
 power-budget step, then `writeActuators`. A beginner only needs `compute` (decide the power) and `writeActuators` (one
 line). Add `readSensors` when you have a sensor to read. Nothing is allocated during a loop, and a subsystem that
-throws is recorded while the rest keep running. See [docs/SCHEDULER.md](docs/SCHEDULER.md).
+throws is recorded while the rest keep running.
 
 ## Step 9: Telemetry at 10 Hz
 
@@ -502,7 +510,7 @@ ready exactly when the robot arrives. `bot.near(...)` in the sample auto uses it
 
 `robot.motion()` is one consistent snapshot (pose, raw and filtered velocity in mm/s, predicted stop);
 `robot.predictedPose()` and `robot.speed()` are shortcuts. Forward and sideways deceleration differ, so there are
-live settings in Dashboard (`KodiConfig`): `kalmanQ`, `kalmanR` (the [Kalman filter](#the-kalman-velocity-filter)), `glideDecelFwd`
+live settings in KodiVisualizer (`KodiConfig`): `kalmanQ`, `kalmanR` (the [Kalman filter](#the-kalman-velocity-filter)), `glideDecelFwd`
 (about 2000 mm/s^2) and `glideDecelStrafe` (about 3000 mm/s^2); at 0 the predicted stop point is simply the current pose.
 Tuner test 7 tells you the deceleration values for your robot. The follower itself does not use the prediction, so
 tuning it never changes how paths are driven.
@@ -528,7 +536,7 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visuali
 ## What it protects you from
 
 - Wrong hardware name, null telemetry, missing localization: collected into one readable list instead of a crash.
-- `brakeDist = 0` or NaN from Dashboard, NaN poses, vertical path segments: handled (see the unit tests).
+- `brakeDist = 0` or NaN from KodiVisualizer, NaN poses, vertical path segments: handled (see the unit tests).
 - A stuck robot: the per-waypoint timeout stops it; `follower.status()` says why.
 - A dead odometry thread or a lost Pinpoint: the follower stops the motors.
 - Redundant hub writes and battery droop: motors go through `CachedMotor` + `PowerBudgeter`.
@@ -556,7 +564,7 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visuali
 | Pose drifts while turning in place | Pod offsets | Measure them and set `.forwardPodX(...)` / `.strafePodY(...)` / `.podOffsets(...)` |
 | Overshoots the target | Brake distance too short | Raise `vBr` / `hBr` / `rBr`, or lower `vV` |
 | Cuts corners too much | Lookahead too long | Lower `targetR` |
-| `NOT TUNED: set ...` and the robot will not move | Pursuit values are still 0 | Set the listed values above 0 in Dashboard (`KodiConfig`), see Step 5 |
+| `NOT TUNED: set ...` and the robot will not move | Pursuit values are still 0 | Set the listed values above 0 in KodiVisualizer (`KodiConfig`), see Step 5 |
 | "TICKS_PER_MM is 0" (two wheels) | The encoder scale was never set | Set `KodiConfig.TICKS_PER_MM` for your wheels (Step 3, Option B) |
 | Path ends `TIMED_OUT` | A waypoint took longer than `timeoutSec`, or the tolerance is too tight | Raise `timeoutSec` or `toleranceXY` |
 | `Subsystem id N is already used by ...` | Two subsystems share an id | Give each its own id from 0 to 15 (lower runs first) |
@@ -570,7 +578,7 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)`. Without the visuali
   the goBILDA 4-bar pod). `execute()` now clears the queued points, so the next chain starts fresh.
 - **`velocityFilter` became the Kalman filter** (`kalmanQ`, `kalmanR`; both 0 = no filtering). `MotionMath.lowPass` is gone.
 - **Pursuit values and `TICKS_PER_MM` now default to 0** and an untuned follower ends in `NOT_TUNED` instead of
-  driving. Copy your tuned numbers into your OpMode (Step 5) or the Dashboard.
+  driving. Copy your tuned numbers into your OpMode (Step 5) or KodiVisualizer.
 - **Templates:** `MyRobot` (the constants), `RobotConfig`, `Intake`, `AutoTemplate` and `TunerTemplate` replace the
   Pinpoint/TwoWheel-specific templates, `SampleIntakeSubsystem` and `examples/`.
 - **Constants objects:** declare `DriveConstants` and `PinpointConstants` / `TwoWheelConstants` once and pass them to

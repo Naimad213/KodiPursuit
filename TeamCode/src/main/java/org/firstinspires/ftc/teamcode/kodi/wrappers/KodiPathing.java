@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * anywhere). Units: millimetres and degrees. Waypoints with a
  * non-finite x or y are skipped (counted in {@code getRejectedWaypoints}); the queue is always consumed by
  * {@code execute}, so a late call cannot leak into the next path, and only one path runs at a time.
- * The first timer steps wait for the first real pose (up to 2 s) before the path starts, re-reads {@link KodiConfig} every loop so Dashboard edits
+ * The first timer steps wait for the first real pose (up to 2 s) before the path starts, re-reads {@link KodiConfig} every loop so KodiVisualizer edits
  * apply live, stops the motors if localization becomes unhealthy, and on any unexpected failure leaves the robot stopped
  * and keeps the message in {@code getLastError}. {@code busy()} is true while a path runs and {@code nearTarget(r)} is true
  * once the predicted stop point is within r mm of the path's last waypoint.
@@ -215,7 +215,7 @@ public class KodiPathing extends KodiPursuit {
         telemetry.addData("Pathing", controller.status());
         if (controller.status() == PathStatus.NOT_TUNED) {
             telemetry.addData("NOT TUNED", "set " + controller.notTunedReason()
-                    + " above 0 in FTC Dashboard (KodiConfig) or run the tuner");
+                    + " above 0 in KodiVisualizer (KodiConfig) or run the tuner");
         }
         if (!lastError.isEmpty()) telemetry.addData("Path error", lastError);
         if (rejectedWaypoints.get() > 0) telemetry.addData("Ignored waypoints (NaN)", rejectedWaypoints.get());

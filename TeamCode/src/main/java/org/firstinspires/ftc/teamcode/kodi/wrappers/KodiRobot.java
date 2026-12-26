@@ -189,7 +189,7 @@ public final class KodiRobot {
         printTelemetry();
         KodiConfig.fill(tuning);
         if (!tuning.missing().isEmpty()) {
-            compactTelemetry.addData("NOT TUNED", "set " + tuning.missing() + " above 0 (Dashboard)");
+            compactTelemetry.addData("NOT TUNED", "set " + tuning.missing() + " above 0 (KodiVisualizer)");
         }
         for (String problem : getProblems()) compactTelemetry.addData("Problem", problem);
         compactTelemetry.commitTick();

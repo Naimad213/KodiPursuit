@@ -169,7 +169,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
         } else if (imu != null) {
             double ticksPerMm = KodiConfig.TICKS_PER_MM;
             if (!(Double.isFinite(ticksPerMm) && ticksPerMm > 0)) {
-                lastProblem = "KodiConfig.TICKS_PER_MM is 0: set it in FTC Dashboard (goBILDA 4-bar pod 19.894)";
+                lastProblem = "KodiConfig.TICKS_PER_MM is 0: set it in KodiVisualizer (goBILDA 4-bar pod 19.894)";
                 return;
             }
             double heading = imu.getAbsoluteHeading();

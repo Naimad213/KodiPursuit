@@ -5,5 +5,11 @@
 /*/build/
 /.idea/caches/
 *.jks
-# Local-only project notes for Claude Code
+# Local-only project notes, planning & Graphify artifacts
 /CLAUDE.md
+/plan.md
+/PLAN.md
+/DESIGN.md
+/PRODUCT.md
+/.agents/
+/graphify-out/
