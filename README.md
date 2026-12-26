@@ -25,22 +25,20 @@ Follow the steps in order. Each one ends with how to tell it worked.
 
 ## Step 1: Install
 
-Add the library in your `build.dependencies.gradle`. It is published as a compiled library (no source code) in its own
-Maven folder. Add [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) alongside it to edit tuning values live and watch your robot on the field:
+Add KodiPursuit (from JitPack) and [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) (from GitHub Pages) in your `build.dependencies.gradle` so you can edit tuning values live and watch your robot on the field:
 
 ```groovy
 repositories {
-    maven { url 'https://naimad213.github.io/KodiPursuit-maven/maven' }
+    maven { url 'https://jitpack.io' }
     maven { url 'https://naimad213.github.io/KodiVisualiser/maven' }
 }
 dependencies {
-    implementation 'io.github.naimad213:kodipursuit:1.1.0'
-    implementation 'io.github.naimad213:kodivisualizer:1.1.0'
+    implementation 'com.github.Naimad213:KodiPursuit:2.1.0'
+    implementation 'io.github.naimad213:kodivisualizer:2.0.0'
 }
 ```
 
-The example files used in the steps below (`MyRobot`, `RobotConfig`, `Intake`, `AutoTemplate`, `TunerTemplate`) are in
-the `templates` folder of the same repository; copy them into your TeamCode.
+Copy the five starter files (`MyRobot`, `RobotConfig`, `Intake`, `AutoTemplate`, `TunerTemplate`) from `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/templates/` in this repository into your own `TeamCode` package, and remove `@Disabled` from the OpModes.
 
 **Worked when:** the project syncs and `import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;` resolves.
 
