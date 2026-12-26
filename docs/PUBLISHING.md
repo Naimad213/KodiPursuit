@@ -1,5 +1,7 @@
 # Publishing without showing the source
 
+JitPack: teams can also depend on `com.github.Naimad213:KodiPursuit:<tag>`. JitPack builds the tag from the repository source with `jitpack.yml`, so the repository must be public for it; the R8 rules then only obfuscate names in the built library.
+
 The source of KodiPursuit lives only in this repository, which must be **private**. Teams get a compiled, obfuscated
 library from a separate **public** repository, `KodiPursuit-maven`, served by GitHub Pages.
 

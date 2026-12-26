@@ -25,22 +25,20 @@ Follow the steps in order. Each one ends with how to tell it worked.
 
 ## Step 1: Install
 
-Add the library in your `build.dependencies.gradle`. It is published as a compiled library (no source code) in its own
-Maven folder. Add [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) alongside it to edit tuning values live and watch your robot on the field:
+Add the library in your `build.dependencies.gradle` from JitPack. Replace `TAG` with the newest release tag shown at https://jitpack.io/#Naimad213/KodiPursuit. Add [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) alongside it to edit tuning values live and watch your robot on the field:
 
 ```groovy
 repositories {
-    maven { url 'https://naimad213.github.io/KodiPursuit-maven/maven' }
+    maven { url 'https://jitpack.io' }
     maven { url 'https://naimad213.github.io/KodiVisualiser/maven' }
 }
 dependencies {
-    implementation 'io.github.naimad213:kodipursuit:1.1.0'
+    implementation 'com.github.Naimad213:KodiPursuit:TAG'
     implementation 'io.github.naimad213:kodivisualizer:1.1.0'
 }
 ```
 
-The example files used in the steps below (`MyRobot`, `RobotConfig`, `Intake`, `AutoTemplate`, `TunerTemplate`) are in
-the `templates` folder of the same repository; copy them into your TeamCode.
+The example files used in the steps below (`MyRobot`, `RobotConfig`, `Intake`, `AutoTemplate`, `TunerTemplate`) are in the `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/templates` folder of this repository; copy them into your TeamCode.
 
 **Worked when:** the project syncs and `import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;` resolves.
 
