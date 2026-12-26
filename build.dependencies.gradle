@@ -1,6 +1,9 @@
 repositories {
     mavenCentral()
-    maven { url = 'https://naimad213.github.io/KodiVisualiser/maven' }
+    maven {
+        url = 'https://naimad213.github.io/KodiVisualiser/maven'
+        content { includeGroup 'io.github.naimad213' }
+    }
     google() // Needed for androidx
 }
 

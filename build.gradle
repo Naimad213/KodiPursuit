@@ -21,8 +21,14 @@ allprojects {
     repositories {
         mavenCentral()
         google()
-        maven { url = 'https://naimad213.github.io/KodiVisualiser/maven' }
-        maven { url = 'https://jitpack.io' }
+        maven {
+            url = 'https://naimad213.github.io/KodiVisualiser/maven'
+            content { includeGroup 'io.github.naimad213' }
+        }
+        maven {
+            url = 'https://jitpack.io'
+            content { includeGroupByRegex 'com\\.github\\..*' }
+        }
     }
 }
 
