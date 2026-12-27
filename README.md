@@ -332,6 +332,11 @@ The auto itself is this, and **it is the part you edit**:
 
 ```java
 MyRobot bot = new MyRobot(hardwareMap, telemetry);                  // all the setup
+KodiConfig.setPursuitConstants(
+                0.7, 1.0, 300, // YOUR VALUES
+                0.7, 1.0, 300,
+                0.3, 0.5, 30);
+        KodiConfig.setTolerance(30, 3, 350, 1.5);
 ElapsedTime timer = new ElapsedTime();
 
 while (opModeInInit()) {
