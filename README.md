@@ -14,8 +14,8 @@ Follow the steps in order. Each one ends with how to tell it worked.
 2. [Name your hardware](#step-2-name-your-hardware)
 3. [Describe your robot](#step-3-describe-your-robot): [Pinpoint](#option-a-gobilda-pinpoint) or [two wheels + IMU](#option-b-two-dead-wheels--control-hub-imu)
 4. [Run the tuner](#step-4-run-the-tuner)
-5. [Save your numbers](#step-5-save-your-numbers)
-6. [Drive your first path](#step-6-drive-your-first-path), then [how `goTo` and the pursuit work](#how-goto-and-the-pursuit-work)
+5. [Save your numbers](#-5-save-your-numbers)
+6. [Drive your first path](#-6-drive-your-first-path), then [how `goTo` and the pursuit work](#how-goto-and-the-pursuit-work)
 7. [Try the sample auto](#step-7-try-the-sample-auto)
 8. [Write your first subsystem](#step-8-write-your-first-subsystem-and-its-priority)
 9. [Telemetry](#step-9-telemetry-at-10-hz)
@@ -331,6 +331,14 @@ Copy those five files into your TeamCode, delete `@Disabled`, and edit the const
 The auto itself is this, and **it is the part you edit**:
 
 ```java
+ public enum Step{
+        GO_TO_PICKUP,
+        WAIT_FOR_PIECE,
+        GO_TO_SCORE,
+        RELEASE,
+        DONE
+         
+    }
 MyRobot bot = new MyRobot(hardwareMap, telemetry);                  // all the setup
 KodiConfig.setPursuitConstants(
                 0.7, 1.0, 300, // YOUR VALUES
