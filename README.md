@@ -203,18 +203,31 @@ KodiConfig.setTolerance(30, 3, 350, 1.5);   // toleranceXY (mm), toleranceR (deg
 ## Step 6: Drive your first path
 
 ```java
-MyRobot bot = new MyRobot(hardwareMap, telemetry);       // builds the robot from your constants (Step 3)
-waitForStart();
+public class AutoTest extends LinearOpMode {
 
-bot.follower
-        .goTo(600, 0)            // queue: go to x = 600 mm, y = 0, keep the heading
-        .goTo(600, 600, 90)      // queue: then to (600, 600) and finish facing 90 degrees
-        .execute();              // start; returns immediately, the robot drives from a timer
+    @Override
+    public void runOpMode() throws InterruptedException {
+        MyRobot bot = new MyRobot(hardwareMap, telemetry);
+        KodiConfig.setPursuitConstants(
+                0.7, 1.0, 300, // YOUR VALUES
+                0.7, 1.0, 300,
+                0.3, 0.5, 30);
+        KodiConfig.setTolerance(30, 3, 350, 1.5);
+        
+        waitForStart();
+        // start; returns immediately, the robot drives from a timer
 
-while (opModeIsActive() && bot.follower.busy()) {
-    bot.update();                // run the robot and print telemetry at 10 Hz; no sleep() or idle() needed
+        bot.follower
+                .goTo(600, 0)            // queue: go to x = 600 mm, y = 0, keep the heading
+                .goTo(600, 600, 90)      // queue: then to (600, 600) and finish facing 90 degrees
+                .execute();
+        while (opModeIsActive() && bot.follower.busy()) {
+            bot.update();                // run the robot and print telemetry at 10 Hz; no sleep() or idle() needed
+        }
+        bot.shutdown();// always last: stops the motors and the odometry timer
+    }
+                 
 }
-bot.shutdown();                  // always last: stops the motors and the odometry timer
 ```
 
 `goTo` only **queues** a point and returns the same follower, which is why calls chain; nothing moves until
