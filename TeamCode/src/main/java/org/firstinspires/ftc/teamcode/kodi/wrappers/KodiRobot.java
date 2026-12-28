@@ -6,6 +6,7 @@ import org.firstinspires.ftc.teamcode.kodi.builders.PinpointConstants;
 import org.firstinspires.ftc.teamcode.kodi.builders.TwoWheelConstants;
 import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
 import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiSubsystem;
+import org.firstinspires.ftc.teamcode.kodi.math.PursuitMath;
 import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
 import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfigException;
 import org.firstinspires.ftc.teamcode.kodi.utils.KodiHardware;
@@ -43,7 +44,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * needed); {@code motor(name, reversed, tier)} makes a write-cached, battery-budgeted {@link KodiMotor} for one (a wrong
  * name joins {@code getProblems()} without making {@code isOk()} false); {@code initLoop()} prints the init screen at
  * 10 Hz (pose, NOT TUNED, problems); {@code near(x, y, r)} says whether the robot is about to stop within r mm of a
- * point. Telemetry goes through the 10 Hz gate: {@code printTelemetry()} plus {@code telemetryDue()}, the {@code add...}
+ * point. {@code driveFieldCentric(x, y, r)} is manual driving in the field frame of the current heading (x = right,
+ * y = forward, r = clockwise, each -1 to 1; other finite values are clamped, non-finite ones count as 0); it does
+ * nothing while the follower is busy, so it never fights a path, after {@code emergencyStop} or {@code shutdown}, or
+ * when setup failed. Telemetry goes through the 10 Hz gate: {@code printTelemetry()} plus {@code telemetryDue()}, the {@code add...}
  * calls and {@code sendTelemetry()}, or just {@code flushTelemetry()}. {@code follower}, {@code pose}, {@code motion},
  * {@code predictedPose} and {@code speed} never return null even when setup failed (they fall back to zeros).
  * {@code shutdown} ticks the scheduler once so every subsystem writes its current state (set mechanisms to off first),
@@ -215,6 +219,18 @@ public final class KodiRobot {
         scheduler.update();
         visualizer.send(pose(), motion(), follower.status().name());
         return true;
+    }
+
+    public void driveFieldCentric(double x, double y, double r) {
+        if (drive == null) return;
+        synchronized (drive) {
+            if (stopped || shutDown.get() || follower.busy()) return;
+            drive.driveFieldCentric(stickPower(x), stickPower(y), stickPower(r), pose().theta);
+        }
+    }
+
+    private static double stickPower(double v) {
+        return Math.max(-1.0, Math.min(1.0, PursuitMath.finiteOr(v, 0.0)));
     }
 
     public boolean telemetryDue() {

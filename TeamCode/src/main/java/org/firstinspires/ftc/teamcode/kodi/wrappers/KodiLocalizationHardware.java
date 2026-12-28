@@ -303,6 +303,10 @@ public class KodiLocalizationHardware implements KodiLocalization {
         return lastProblem;
     }
 
+    private static double snap(double v, int decimals) {
+        return Math.abs(v) < 0.5 * Math.pow(10, -decimals) ? 0.0 : v;
+    }
+
     @Override
     public void printTelemetry(Telemetry telemetry) {
         MotionState m = motion;
@@ -311,10 +315,10 @@ public class KodiLocalizationHardware implements KodiLocalization {
         telemetry.addData("Localization", kind
                 + (ready ? "" : " (waiting for first pose)")
                 + (healthy ? "" : " - FAULT: " + lastProblem));
-        telemetry.addData("X (mm)", "%.1f", p.x);
-        telemetry.addData("Y (mm)", "%.1f", p.y);
-        telemetry.addData("Heading (deg)", "%.1f", p.theta);
+        telemetry.addData("X (mm)", "%.1f", snap(p.x, 1));
+        telemetry.addData("Y (mm)", "%.1f", snap(p.y, 1));
+        telemetry.addData("Heading (deg)", "%.1f", snap(p.theta, 1));
         telemetry.addData("Speed (mm/s)", "%.0f", m.speed());
-        telemetry.addData("Predicted stop (mm)", "%.0f, %.0f", m.predicted.x, m.predicted.y);
+        telemetry.addData("Predicted stop (mm)", "%.0f, %.0f", snap(m.predicted.x, 0), snap(m.predicted.y, 0));
     }
 }

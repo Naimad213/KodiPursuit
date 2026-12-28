@@ -9,7 +9,8 @@ import org.junit.Test;
 
 /**
  * Checks the robot's safety calls without hardware: emergencyStop zeroes every motor it handed out and keeps the
- * scheduler from restarting anything, and shutdown can be called any number of times.
+ * scheduler from restarting anything, shutdown can be called any number of times, and manual driving is harmless on a
+ * robot without a drivetrain.
  */
 public class KodiRobotSafetyTest {
     private static final class CountingSubsystem extends KodiSubsystem {
@@ -62,5 +63,17 @@ public class KodiRobotSafetyTest {
         assertEquals(0.0, motor.getPower(), 0);
         robot.shutdown();
         assertEquals(after, sub.computes);
+    }
+
+    @Test
+    public void manualDrivingWithoutADrivetrainDoesNothing() {
+        assertFalse(robot.isOk());
+        robot.driveFieldCentric(0.5, -0.5, 0.2);
+        robot.driveFieldCentric(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY);
+        robot.emergencyStop();
+        robot.driveFieldCentric(1, 1, 1);
+        robot.shutdown();
+        robot.driveFieldCentric(1, 1, 1);
+        assertTrue(robot.isEmergencyStopped());
     }
 }

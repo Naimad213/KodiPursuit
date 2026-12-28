@@ -17,9 +17,12 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -31,14 +34,16 @@ import java.util.List;
  * starts a test, BACK returns to the menu. Tune values live in KodiVisualizer under KodiConfig. A wrong hardware name is
  * shown on screen instead of crashing. The tests, in tuning order: 1 motor directions, 2 localization check (push the
  * robot by hand), 3 forward speed, 4 strafe speed, 5 heading, 6 square plus heading, 7 glide calibration, 8 self-check
- * (no movement), 9 Kalman velocity (raw against filtered speed live, to set kalmanQ / kalmanR). Tests 3 to 6 drive a path,
- * measure it with {@link PathMetrics} (overshoot, sideways drift, heading overshoot, time; mm, degrees, seconds) and print
- * {@link TuningAdvice} (plain-language "raise vBr"-style hints); test 7 prints {@link GlideAdvice} (a hint about
+ * (no movement), 9 Kalman velocity (raw against filtered speed live, to set kalmanQ / kalmanR), 10 tolerance check (short
+ * hop out and back, then waits for the robot to rest, to set toleranceXY / toleranceR). Tests 3 to 6 and 10 drive a path,
+ * measure it with {@link PathMetrics} (overshoot, sideways drift, heading overshoot, final error, time; mm, degrees,
+ * seconds); tests 3 to 6 print {@link TuningAdvice} (plain-language "raise vBr"-style hints), test 10 prints
+ * {@link ToleranceAdvice}, test 1 also shows the current of each drive motor; test 7 prints {@link GlideAdvice} (a hint about
  * glideDecelFwd or glideDecelStrafe once the coast was long enough to judge); test 2 is judged by
  * {@link LocalizationDiagnosis} (forward = +Y, right = +X, counter-clockwise = heading increases; a failing result names
  * the fix, for example {@code .pinpointForwardIsX(true)}). {@link TunerTest} is one menu entry: {@code start} runs once
  * when chosen, {@code loop} runs every loop and returns true when the menu should come back, {@code stop} runs when it
- * ends or BACK is pressed. The four helper classes are pure logic with no FTC calls, so they are unit tested on a plain
+ * ends or BACK is pressed. The five helper classes are pure logic with no FTC calls, so they are unit tested on a plain
  * JVM. START is the emergency stop in every test: it kills the path, zeroes every motor and ends the OpMode with an
  * exception. The menu-driven tuning style, one OpMode that walks you through tests and tells you what to change,
  * follows Pedro Pathing's tuning OpModes; none of its code is used.
@@ -129,11 +134,20 @@ public abstract class KodiTuner extends LinearOpMode {
         l.add(new GlideTune());
         l.add(new SelfCheck());
         l.add(new KalmanTune());
+        l.add(new ToleranceTest());
         return l;
     }
 
+    private static double snap(double v, double half) {
+        return Math.abs(v) < half ? 0.0 : v;
+    }
+
     static final class WheelTest extends TunerTest {
-        private long last;
+        private static final long AMPS_PERIOD_NS = 100_000_000L;
+
+        private final double[] amps = new double[4];
+        private long last, ampsAt;
+        private boolean ampsRead, aReleased;
 
         @Override public String name() { return "1. Motor directions"; }
 
@@ -143,29 +157,60 @@ public abstract class KodiTuner extends LinearOpMode {
                     + ".reverseMotors(...). Then use the sticks: left stick = drive/strafe, right stick X = turn right.";
         }
 
-        @Override public void start(KodiRobot r) { last = System.nanoTime(); }
+        @Override public void start(KodiRobot r) {
+            last = System.nanoTime();
+            ampsRead = false;
+            aReleased = false;
+        }
+
+        private static double readAmps(CachedMotor c) {
+            try {
+                DcMotorEx raw = c.getRawMotor();
+                return raw == null ? Double.NaN : raw.getCurrent(CurrentUnit.AMPS);
+            } catch (RuntimeException e) {
+                return Double.NaN;
+            }
+        }
+
+        private static String ampsText(double v) {
+            return Double.isNaN(v) ? "n/a" : String.format("%.2f A", snap(v, 0.005));
+        }
 
         @Override public boolean loop(KodiRobot r, Gamepad g, Telemetry t) {
             CachedMotor[] m = r.drive().getMotors();
             double dt = (System.nanoTime() - last) * 1e-9;
             last = System.nanoTime();
-            boolean any = g.y || g.b || g.x || g.a;
+            if (!g.a) aReleased = true;
+            boolean a = g.a && aReleased;
+            boolean any = g.y || g.b || g.x || a;
             if (any) {
                 m[0].setTargetPower(g.y ? 0.3 : 0);
                 m[1].setTargetPower(g.b ? 0.3 : 0);
                 m[2].setTargetPower(g.x ? 0.3 : 0);
-                m[3].setTargetPower(g.a ? 0.3 : 0);
+                m[3].setTargetPower(a ? 0.3 : 0);
                 for (CachedMotor c : m) c.flush(dt);
             } else {
                 r.drive().driveRobotCentric(g.left_stick_x * 0.5, -g.left_stick_y * 0.5, g.right_stick_x * 0.4);
             }
-            t.addData("Power FL / FR", "%.2f / %.2f", m[0].getLastAppliedPower(), m[1].getLastAppliedPower());
-            t.addData("Power BL / BR", "%.2f / %.2f", m[2].getLastAppliedPower(), m[3].getLastAppliedPower());
+            t.addData("Power FL / FR", "%.2f / %.2f", snap(m[0].getLastAppliedPower(), 0.005),
+                    snap(m[1].getLastAppliedPower(), 0.005));
+            t.addData("Power BL / BR", "%.2f / %.2f", snap(m[2].getLastAppliedPower(), 0.005),
+                    snap(m[3].getLastAppliedPower(), 0.005));
+            if (!ampsRead || last - ampsAt >= AMPS_PERIOD_NS) {
+                for (int i = 0; i < amps.length; i++) amps[i] = readAmps(m[i]);
+                ampsAt = last;
+                ampsRead = true;
+            }
+            t.addData("Amps FL / FR", "%s / %s", ampsText(amps[0]), ampsText(amps[1]));
+            t.addData("Amps BL / BR", "%s / %s", ampsText(amps[2]), ampsText(amps[3]));
             t.addData("Hub writes (sent / skipped)", "%d / %d", m[0].getHardwareWriteCount(), m[0].getDeadbandSkipCount());
             return false;
         }
 
-        @Override public void stop(KodiRobot r) { r.drive().stop(); }
+        @Override public void stop(KodiRobot r) {
+            r.drive().stop();
+            ampsRead = false;
+        }
     }
 
     static final class LocalizationCheck extends TunerTest {
@@ -201,7 +246,8 @@ public abstract class KodiTuner extends LinearOpMode {
             Point p = r.pose();
             boolean a = g.a && !prevA;
             prevA = g.a;
-            t.addData("Pose", "x %.0f mm  y %.0f mm  heading %.1f deg", p.x, p.y, p.theta);
+            t.addData("Pose", "x %.0f mm  y %.0f mm  heading %.1f deg", snap(p.x, 0.5), snap(p.y, 0.5),
+                    snap(p.theta, 0.05));
             t.addData("Pose valid", p.isFinite() && r.localization().isReady() && r.localization().isHealthy());
 
             t.addLine(ASK[Math.min(step, ASK.length - 1)]);
@@ -241,24 +287,46 @@ public abstract class KodiTuner extends LinearOpMode {
             return false;
         }
 
-        @Override public void stop(KodiRobot r) { }
+        @Override public void stop(KodiRobot r) {
+            r.drive().stop();
+            step = 0;
+            results.clear();
+        }
     }
 
     abstract static class RunTest extends TunerTest {
         protected final PursuitParams params = new PursuitParams();
         private PathMetrics metrics;
         private boolean running, prevA;
-        private double t0;
+        private double t0, finishSec, settleSec;
+        private double[] target;
+        private PathStatus outcome;
         private List<String> advice = new ArrayList<>();
-        private String status = "";
+        private int run;
 
         protected abstract double[] queue(KodiPursuit f, Point start, int run);
 
         protected abstract TuningAdvice.Kind kind();
 
-        private int run;
+        protected int nextRun(int run, PathStatus status) { return run + 1; }
 
-        @Override public void start(KodiRobot r) { running = false; prevA = true; advice.clear(); run = 0; status = ""; }
+        protected boolean atRest(KodiRobot r, double sinceFinishSec) { return true; }
+
+        protected void showRunning(Telemetry t, double sec) { }
+
+        protected List<String> advise(PathStatus status, PathMetrics m, double[] target, double settleSec,
+                                      double totalSec) {
+            return TuningAdvice.advise(kind(), status, m, params);
+        }
+
+        private void reset() {
+            running = false;
+            outcome = null;
+            advice.clear();
+            run = 0;
+        }
+
+        @Override public void start(KodiRobot r) { reset(); prevA = true; }
 
         @Override public boolean loop(KodiRobot r, Gamepad g, Telemetry t) {
             boolean a = g.a && !prevA;
@@ -275,33 +343,56 @@ public abstract class KodiTuner extends LinearOpMode {
                     t.addLine("NOT TUNED: " + missing + " are 0. Set them above 0 in KodiVisualizer (KodiConfig); "
                             + "try 0.2 for the max powers, and a small distance such as 300 for targetR.");
                 } else if (a) {
-                    double[] target = queue(f, p, run++);
+                    target = queue(f, p, run);
                     metrics = new PathMetrics(p, target[0], target[1], target[2]);
                     f.execute();
                     t0 = KodiPID.systemSeconds();
                     running = true;
+                    outcome = null;
                     advice.clear();
                 }
             } else {
-                metrics.record(p, KodiPID.systemSeconds() - t0);
-                t.addData("Running", "wp %d  %.1f s", f.waypointIndex(), KodiPID.systemSeconds() - t0);
-                if (f.finished()) {
+                double sec = KodiPID.systemSeconds() - t0;
+                metrics.record(p, sec);
+                if (outcome == null) {
+                    t.addData("Running", "wp %d  %.1f s", f.waypointIndex(), sec);
+                    showRunning(t, sec);
+                    if (f.finished()) {
+                        outcome = f.status();
+                        finishSec = sec;
+                    }
+                } else {
+                    t.addData("Settling", "%.1f s", sec - finishSec);
+                }
+                if (outcome != null && atRest(r, sec - finishSec)) {
                     running = false;
-                    status = f.status().toString();
+                    settleSec = sec - finishSec;
                     KodiConfig.fill(params);
-                    advice = TuningAdvice.advise(kind(), f.status(), metrics, params);
+                    advice = advise(outcome, metrics, target, settleSec, sec);
+                    run = nextRun(run, outcome);
                 }
             }
             if (!advice.isEmpty()) {
                 t.addData("Last run", "%s  overshoot %.0f mm  drift %.0f mm  turn overshoot %.1f deg  %.1f s",
-                        status, metrics.getMaxOvershootMm(), metrics.getMaxCrossTrackMm(),
+                        outcome, metrics.getMaxOvershootMm(), metrics.getMaxCrossTrackMm(),
                         metrics.getMaxHeadingOvershootDeg(), metrics.getDurationSec());
+                String end = String.format("xy %.0f mm (tol %.0f)",
+                        metrics.getFinalErrorMm(target[0], target[1]), params.toleranceXY);
+                double heading = metrics.getFinalHeadingErrorDeg(target[2]);
+                if (!Double.isNaN(heading)) {
+                    end += String.format("  heading %.1f deg (tol %.1f)", heading, params.toleranceR);
+                }
+                if (settleSec > 0) end += String.format("  settled in %.1f s", settleSec);
+                t.addData("Final error", end);
                 for (String s : advice) t.addLine("-> " + s);
             }
             return false;
         }
 
-        @Override public void stop(KodiRobot r) { r.follower().kill(); }
+        @Override public void stop(KodiRobot r) {
+            r.follower().kill();
+            reset();
+        }
     }
 
     static final class LineTune extends RunTest {
@@ -347,22 +438,83 @@ public abstract class KodiTuner extends LinearOpMode {
     }
 
     static final class SquareTest extends RunTest {
+        private boolean turningBack;
+        private double startHeading;
+
         @Override public String name() { return "6. Square + heading (targetR targetT)"; }
 
         @Override public String instructions() {
-            return "Drives a 600 mm square and finishes turned 90 degrees. Corners cut too wide: lower targetR. "
+            return "First A drives a 600 mm square and finishes turned 90 degrees; the next A turns back in place to the "
+                    + "starting heading. A square that does not finish is repeated. Corners cut too wide: lower targetR. "
                     + "Wobble on the legs: raise targetR or lower targetT.";
         }
 
-        @Override protected TuningAdvice.Kind kind() { return TuningAdvice.Kind.PATH; }
+        @Override protected TuningAdvice.Kind kind() {
+            return turningBack ? TuningAdvice.Kind.HEADING : TuningAdvice.Kind.PATH;
+        }
+
+        @Override protected int nextRun(int run, PathStatus status) {
+            return status == PathStatus.FINISHED ? run + 1 : run;
+        }
 
         @Override protected double[] queue(KodiPursuit f, Point s, int run) {
+            turningBack = run % 2 == 1;
+            if (turningBack) {
+                f.goTo(s.x, s.y, startHeading);
+                return new double[]{s.x, s.y, startHeading};
+            }
+            startHeading = s.theta;
             double th = MathUtil.normalizeDeg360(s.theta + 90);
             f.goTo(s.x, s.y + 600)
                     .goTo(s.x + 600, s.y + 600)
                     .goTo(s.x + 600, s.y)
                     .goTo(s.x, s.y, th);
             return new double[]{s.x, s.y, th};
+        }
+    }
+
+    static final class ToleranceTest extends RunTest {
+        private static final double HOP_MM = 400, TURN_DEG = 45, REST_MM_S = 30.0, MAX_SETTLE_SEC = 3.0,
+                HINT_SEC = 2.5;
+
+        private double originX, originY, originHeading;
+
+        @Override public String name() { return "10. Tolerance check (toleranceXY toleranceR)"; }
+
+        @Override public String instructions() {
+            return "A hops 400 mm along field +Y and turns 45 degrees, the next A returns to where it started. After "
+                    + "the path ends the robot is measured once it has come to rest.";
+        }
+
+        @Override protected TuningAdvice.Kind kind() { return TuningAdvice.Kind.PATH; }
+
+        @Override protected double[] queue(KodiPursuit f, Point s, int run) {
+            if (run == 0) {
+                originX = s.x;
+                originY = s.y;
+                originHeading = s.theta;
+            }
+            boolean out = run % 2 == 0;
+            double y = out ? originY + HOP_MM : originY;
+            double th = out ? MathUtil.normalizeDeg360(originHeading + TURN_DEG) : originHeading;
+            f.goTo(originX, y, th);
+            return new double[]{originX, y, th};
+        }
+
+        @Override protected boolean atRest(KodiRobot r, double sinceFinishSec) {
+            return r.motion().speed() < REST_MM_S || sinceFinishSec >= MAX_SETTLE_SEC;
+        }
+
+        @Override protected void showRunning(Telemetry t, double sec) {
+            if (sec > HINT_SEC) {
+                t.addLine("slow: raise toleranceXY/toleranceR or check max power and vBr/rBr");
+            }
+        }
+
+        @Override protected List<String> advise(PathStatus status, PathMetrics m, double[] target, double settleSec,
+                                                double totalSec) {
+            return ToleranceAdvice.advise(status, m.getFinalErrorMm(target[0], target[1]),
+                    m.getFinalHeadingErrorDeg(target[2]), settleSec, totalSec, params.toleranceXY, params.toleranceR);
         }
     }
 
@@ -497,7 +649,8 @@ public abstract class KodiTuner extends LinearOpMode {
             add(v > 11.0 && v < 15.0, "Battery", String.format("%.2f V%s", v, v <= 11.0 ? " (charge it!)" : ""));
 
             Point p = r.pose();
-            add(p.isFinite(), "Pose is a real number", p.toString());
+            add(p.isFinite(), "Pose is a real number", String.format("x %.0f mm  y %.0f mm  heading %.1f deg",
+                    snap(p.x, 0.5), snap(p.y, 0.5), snap(p.theta, 0.05)));
             add(r.localization().isReady() && r.localization().isHealthy(), "Localization ready and healthy",
                     r.localization().getLastProblem());
 
@@ -549,6 +702,7 @@ public abstract class KodiTuner extends LinearOpMode {
 
         @Override public void stop(KodiRobot r) {
             phase = 0;
+            lines.clear();
             r.follower().kill();
             r.drive().stop();
         }
@@ -577,14 +731,19 @@ public abstract class KodiTuner extends LinearOpMode {
             maxRaw = Math.max(maxRaw, raw);
             maxFiltered = Math.max(maxFiltered, filtered);
             t.addData("Filter", KodiConfig.kalmanQ > 0 && KodiConfig.kalmanR > 0
-                    ? "ON  Q " + KodiConfig.kalmanQ + "  R " + KodiConfig.kalmanR : "OFF (set kalmanQ and kalmanR above 0)");
+                    ? "ON  Q " + BigDecimal.valueOf(KodiConfig.kalmanQ).toPlainString() + "  R "
+                    + BigDecimal.valueOf(KodiConfig.kalmanR).toPlainString() : "OFF (set kalmanQ and kalmanR above 0)");
             t.addData("Raw speed", "%.0f mm/s   peak %.0f", raw, maxRaw);
             t.addData("Filtered speed", "%.0f mm/s   peak %.0f", filtered, maxFiltered);
             t.addData("Predicted stop", "%.0f mm ahead", m.glideDistance());
             return false;
         }
 
-        @Override public void stop(KodiRobot r) { }
+        @Override public void stop(KodiRobot r) {
+            r.drive().stop();
+            maxRaw = 0;
+            maxFiltered = 0;
+        }
     }
 
     public abstract static class TunerTest {
@@ -605,7 +764,7 @@ public abstract class KodiTuner extends LinearOpMode {
         private final double turn;
 
         private double maxOvershoot, maxCross, maxHeadingOvershoot;
-        private double lastX, lastY;
+        private double lastX, lastY, lastTheta;
         private double firstTime = Double.NaN, lastTime;
 
         public PathMetrics(Point start, double targetX, double targetY, double targetTheta) {
@@ -619,6 +778,7 @@ public abstract class KodiTuner extends LinearOpMode {
             turn = Double.isNaN(targetTheta) ? 0 : MathUtil.angleDiffDeg(targetTheta, startTheta);
             lastX = sx;
             lastY = sy;
+            lastTheta = startTheta;
         }
 
         public void record(Point pose, double timeSec) {
@@ -627,6 +787,7 @@ public abstract class KodiTuner extends LinearOpMode {
             lastTime = timeSec;
             lastX = pose.x;
             lastY = pose.y;
+            lastTheta = pose.theta;
             if (length > 1e-9) {
                 double rx = pose.x - sx, ry = pose.y - sy;
                 double along = rx * ux + ry * uy;
@@ -650,6 +811,50 @@ public abstract class KodiTuner extends LinearOpMode {
 
         public double getFinalErrorMm(double targetX, double targetY) {
             return Math.hypot(targetX - lastX, targetY - lastY);
+        }
+
+        public double getFinalHeadingErrorDeg(double targetTheta) {
+            return Double.isNaN(targetTheta) ? Double.NaN : Math.abs(MathUtil.angleDiffDeg(targetTheta, lastTheta));
+        }
+    }
+
+    static final class ToleranceAdvice {
+        private ToleranceAdvice() {
+        }
+
+        public static final double SLOW_SETTLE_SEC = 1.0;
+        public static final double SLOW_TOTAL_SEC = 4.0;
+
+        public static List<String> advise(PathStatus status, double xyErrorMm, double headingErrorDeg,
+                                          double settleSec, double totalSec, double toleranceXY, double toleranceR) {
+            List<String> out = new ArrayList<>();
+            if (status == PathStatus.TIMED_OUT) {
+                out.add("TIMED OUT: raise toleranceXY/toleranceR, or check max power and vBr/rBr.");
+                return out;
+            }
+            if (status != PathStatus.FINISHED) {
+                out.add("Run did not finish (" + status + "): no tolerance advice.");
+                return out;
+            }
+            if (xyErrorMm > toleranceXY) {
+                out.add(String.format("Coasted to %.0f mm off (toleranceXY %.0f): raise vBr or lower vV.",
+                        xyErrorMm, toleranceXY));
+            }
+            if (headingErrorDeg > toleranceR) {
+                out.add(String.format("Coasted to %.1f deg off (toleranceR %.1f): raise rBr or lower rV.",
+                        headingErrorDeg, toleranceR));
+            }
+            if (settleSec > SLOW_SETTLE_SEC || totalSec > SLOW_TOTAL_SEC) {
+                out.add(String.format("Slow (%.1f s, %.1f s of it settling): raise toleranceXY/toleranceR.",
+                        totalSec, settleSec));
+            }
+            if (out.isEmpty()) {
+                boolean wellInside = xyErrorMm <= 0.5 * toleranceXY
+                        && (Double.isNaN(headingErrorDeg) || headingErrorDeg <= 0.5 * toleranceR);
+                out.add(wellInside ? "Well inside tolerance: values are good, or tighten them."
+                        : "Inside tolerance: values are good.");
+            }
+            return out;
         }
     }
 
@@ -837,7 +1042,7 @@ public abstract class KodiTuner extends LinearOpMode {
         }
 
         private static String fmt(double v) {
-            return String.format("%.0f", v);
+            return String.format("%.0f", snap(v, 0.5));
         }
 
     }

@@ -290,6 +290,10 @@ public final class TelemetryCompact {
         if (!windowOpenThisTick) {
             return;
         }
+        if (value instanceof Double || value instanceof Float) {
+            addDouble(caption, ((Number) value).doubleValue(), 3);
+            return;
+        }
         if (telemetry != null) {
             telemetry.addData(caption, value);
         } else {

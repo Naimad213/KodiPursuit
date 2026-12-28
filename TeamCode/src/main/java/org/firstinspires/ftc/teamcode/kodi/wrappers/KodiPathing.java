@@ -210,6 +210,10 @@ public class KodiPathing extends KodiPursuit {
         }
     }
 
+    private static double snap(double v, int decimals) {
+        return Math.abs(v) < 0.5 * Math.pow(10, -decimals) ? 0.0 : v;
+    }
+
     @Override
     public void printTelemetry() {
         telemetry.addData("Pathing", controller.status());
@@ -221,8 +225,8 @@ public class KodiPathing extends KodiPursuit {
         if (rejectedWaypoints.get() > 0) telemetry.addData("Ignored waypoints (NaN)", rejectedWaypoints.get());
         telemetry.addData("Waypoint", t_index);
         telemetry.addData("Dist to Target", "%.1f mm", t_dist);
-        telemetry.addData("Error X/Y/T", "%.1f / %.1f / %.1f", t_errX, t_errY, t_errTheta);
-        telemetry.addData("Power X/Y/R", "%.2f / %.2f / %.2f", t_outX, t_outY, t_outR);
+        telemetry.addData("Error X/Y/T", "%.1f / %.1f / %.1f", snap(t_errX, 1), snap(t_errY, 1), snap(t_errTheta, 1));
+        telemetry.addData("Power X/Y/R", "%.2f / %.2f / %.2f", snap(t_outX, 2), snap(t_outY, 2), snap(t_outR, 2));
     }
 
     @Override

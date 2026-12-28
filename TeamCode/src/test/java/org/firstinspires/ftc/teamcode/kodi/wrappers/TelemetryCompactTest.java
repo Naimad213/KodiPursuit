@@ -191,4 +191,34 @@ public class TelemetryCompactTest {
         t.addBoolean("ok", true);
         t.commitTick();
     }
+
+    @Test
+    public void tinyNumbersPrintWithoutExponentOrNegativeZero() {
+        TelemetryCompact t = new TelemetryCompact(null);
+        assertTrue(t.beginTick(1L));
+        t.addDouble("belowLastDigit", -1e-7, 6);
+        t.addDouble("lastDigit", -1e-6, 6);
+        t.addData("small", Double.valueOf(1.2e-8));
+        t.addData("negative", Double.valueOf(-1e-6));
+        assertEquals("0.000000", value(t, 0));
+        assertEquals("-0.000001", value(t, 1));
+        assertEquals("0.000", value(t, 2));
+        assertEquals("0.000", value(t, 3));
+    }
+
+    @Test
+    public void boxedDoublesReachTheRealTelemetryAsPlainDecimals() {
+        List<String> values = new ArrayList<>();
+        Telemetry recording = (Telemetry) Proxy.newProxyInstance(Telemetry.class.getClassLoader(),
+                new Class<?>[]{Telemetry.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("addData")) values.add(String.valueOf(args[1]));
+                    if (method.getName().equals("update")) return Boolean.TRUE;
+                    return method.getReturnType() == boolean.class ? (Object) Boolean.FALSE : null;
+                });
+        TelemetryCompact t = new TelemetryCompact(recording);
+        assertTrue(t.beginTick(1L));
+        t.addData("small", Double.valueOf(1.2e-8));
+        t.addData("negative", Double.valueOf(-1e-6));
+        assertEquals("[0.000, 0.000]", values.toString());
+    }
 }

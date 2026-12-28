@@ -14,7 +14,7 @@ import org.junit.Test;
 import java.util.List;
 
 /**
- * Checks path metrics (overshoot, drift, heading overshoot) and the tuning advice they produce.
+ * Checks path metrics (overshoot, drift, heading overshoot, final heading error) and the tuning advice they produce.
  */
 public class TuningTest {
     private final PursuitParams p = TestParams.tuned();
@@ -81,5 +81,17 @@ public class TuningTest {
         PathMetrics m = new PathMetrics(new Point(0, 0, 0), 0, 0, 90);
         m.record(new Point(0, 0, 110), 1);
         assertTrue(TuningAdvice.advise(TuningAdvice.Kind.HEADING, PathStatus.FINISHED, m, p).get(0).contains("rBr"));
+    }
+
+    @Test
+    public void finalHeadingErrorWrapsAndIgnoresAKeptHeading() {
+        PathMetrics m = new PathMetrics(new Point(0, 0, 350), 0, 0, 10);
+        assertEquals(20, m.getFinalHeadingErrorDeg(10), 1e-9);
+        m.record(new Point(0, 0, 355), 1);
+        assertEquals(15, m.getFinalHeadingErrorDeg(10), 1e-9);
+        assertEquals(5, m.getFinalHeadingErrorDeg(0), 1e-9);
+        m.record(new Point(0, 0, Double.NaN), 2);
+        assertEquals(15, m.getFinalHeadingErrorDeg(10), 1e-9);
+        assertTrue(Double.isNaN(m.getFinalHeadingErrorDeg(Double.NaN)));
     }
 }

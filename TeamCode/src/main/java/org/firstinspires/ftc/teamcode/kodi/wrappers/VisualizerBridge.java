@@ -46,6 +46,10 @@ final class VisualizerBridge {
         active = pose != null;
     }
 
+    private static double snap(double v) {
+        return Math.abs(v) < 1e-5 ? 0.0 : v;
+    }
+
     boolean isActive() {
         return active;
     }
@@ -65,10 +69,10 @@ final class VisualizerBridge {
         if (now - lastNs < PERIOD_NS) return;
         lastNs = now;
         try {
-            if (pose != null && pose.isFinite()) poseFromStart.invoke(null, pose.x, pose.y, pose.theta);
+            if (pose != null && pose.isFinite()) poseFromStart.invoke(null, snap(pose.x), snap(pose.y), snap(pose.theta));
             if (motion != null) {
-                put.invoke(null, "rawSpeed", Math.hypot(motion.vx, motion.vy));
-                put.invoke(null, "filteredSpeed", motion.speed());
+                put.invoke(null, "rawSpeed", snap(Math.hypot(motion.vx, motion.vy)));
+                put.invoke(null, "filteredSpeed", snap(motion.speed()));
             }
             if (status != null) put.invoke(null, "pathStatus", status);
             update.invoke(null);

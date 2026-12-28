@@ -74,7 +74,7 @@ afterEvaluate {
 
                 groupId = 'com.github.Naimad213'
                 artifactId = 'KodiPursuit'
-                version = '2.1.0'
+                version = '2.2.0'
             }
         }
         repositories {
