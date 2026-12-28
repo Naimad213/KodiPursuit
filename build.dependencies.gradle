@@ -1,6 +1,9 @@
 repositories {
     mavenCentral()
-    maven { url = 'https://naimad213.github.io/KodiVisualiser/maven' }
+    maven {
+        url = 'https://naimad213.github.io/KodiVisualiser/maven'
+        content { includeGroup 'io.github.naimad213' }
+    }
     google() // Needed for androidx
 }
 
@@ -14,6 +17,6 @@ dependencies {
     implementation 'org.firstinspires.ftc:FtcCommon:12.0.0'
     implementation 'org.firstinspires.ftc:Vision:12.0.0'
     implementation 'androidx.appcompat:appcompat:1.2.0'
-    implementation 'io.github.naimad213:kodivisualizer:1.1.0'
+    implementation 'io.github.naimad213:kodivisualizer:2.0.0'
 }
 

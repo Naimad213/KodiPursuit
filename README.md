@@ -14,8 +14,8 @@ Follow the steps in order. Each one ends with how to tell it worked.
 2. [Name your hardware](#step-2-name-your-hardware)
 3. [Describe your robot](#step-3-describe-your-robot): [Pinpoint](#option-a-gobilda-pinpoint) or [two wheels + IMU](#option-b-two-dead-wheels--control-hub-imu)
 4. [Run the tuner](#step-4-run-the-tuner)
-5. [Save your numbers](#step-5-save-your-numbers)
-6. [Drive your first path](#step-6-drive-your-first-path), then [how `goTo` and the pursuit work](#how-goto-and-the-pursuit-work)
+5. [Save your numbers](#-5-save-your-numbers)
+6. [Drive your first path](#-6-drive-your-first-path), then [how `goTo` and the pursuit work](#how-goto-and-the-pursuit-work)
 7. [Try the sample auto](#step-7-try-the-sample-auto)
 8. [Write your first subsystem](#step-8-write-your-first-subsystem-and-its-priority)
 9. [Telemetry](#step-9-telemetry-at-10-hz)
@@ -25,7 +25,7 @@ Follow the steps in order. Each one ends with how to tell it worked.
 
 ## Step 1: Install
 
-Add the library in your `build.dependencies.gradle` from JitPack. Replace `TAG` with the newest release tag shown at https://jitpack.io/#Naimad213/KodiPursuit. Add [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) alongside it to edit tuning values live and watch your robot on the field:
+Add KodiPursuit (from JitPack) and [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) (from GitHub Pages) in your `build.dependencies.gradle` so you can edit tuning values live and watch your robot on the field:
 
 ```groovy
 repositories {
@@ -33,12 +33,12 @@ repositories {
     maven { url 'https://naimad213.github.io/KodiVisualiser/maven' }
 }
 dependencies {
-    implementation 'com.github.Naimad213:KodiPursuit:TAG'
-    implementation 'io.github.naimad213:kodivisualizer:1.1.0'
+    implementation 'com.github.Naimad213:KodiPursuit:2.1.0'
+    implementation 'io.github.naimad213:kodivisualizer:2.0.0'
 }
 ```
 
-The example files used in the steps below (`MyRobot`, `RobotConfig`, `Intake`, `AutoTemplate`, `TunerTemplate`) are in the `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/templates` folder of this repository; copy them into your TeamCode.
+Copy the five starter files (`MyRobot`, `RobotConfig`, `Intake`, `AutoTemplate`, `TunerTemplate`) from `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/templates/` in this repository into your own `TeamCode` package, and remove `@Disabled` from the OpModes.
 
 **Worked when:** the project syncs and `import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;` resolves.
 
@@ -203,18 +203,31 @@ KodiConfig.setTolerance(30, 3, 350, 1.5);   // toleranceXY (mm), toleranceR (deg
 ## Step 6: Drive your first path
 
 ```java
-MyRobot bot = new MyRobot(hardwareMap, telemetry);       // builds the robot from your constants (Step 3)
-waitForStart();
+public class AutoTest extends LinearOpMode {
 
-bot.follower
-        .goTo(600, 0)            // queue: go to x = 600 mm, y = 0, keep the heading
-        .goTo(600, 600, 90)      // queue: then to (600, 600) and finish facing 90 degrees
-        .execute();              // start; returns immediately, the robot drives from a timer
+    @Override
+    public void runOpMode() throws InterruptedException {
+        MyRobot bot = new MyRobot(hardwareMap, telemetry);
+        KodiConfig.setPursuitConstants(
+                0.7, 1.0, 300, // YOUR VALUES
+                0.7, 1.0, 300,
+                0.3, 0.5, 30);
+        KodiConfig.setTolerance(30, 3, 350, 1.5);
+        
+        waitForStart();
+        // start; returns immediately, the robot drives from a timer
 
-while (opModeIsActive() && bot.follower.busy()) {
-    bot.update();                // run the robot and print telemetry at 10 Hz; no sleep() or idle() needed
+        bot.follower
+                .goTo(600, 0)            // queue: go to x = 600 mm, y = 0, keep the heading
+                .goTo(600, 600, 90)      // queue: then to (600, 600) and finish facing 90 degrees
+                .execute();
+        while (opModeIsActive() && bot.follower.busy()) {
+            bot.update();                // run the robot and print telemetry at 10 Hz; no sleep() or idle() needed
+        }
+        bot.shutdown();// always last: stops the motors and the odometry timer
+    }
+                 
 }
-bot.shutdown();                  // always last: stops the motors and the odometry timer
 ```
 
 `goTo` only **queues** a point and returns the same follower, which is why calls chain; nothing moves until
@@ -318,7 +331,20 @@ Copy those five files into your TeamCode, delete `@Disabled`, and edit the const
 The auto itself is this, and **it is the part you edit**:
 
 ```java
+ public enum Step{
+        GO_TO_PICKUP,
+        WAIT_FOR_PIECE,
+        GO_TO_SCORE,
+        RELEASE,
+        DONE
+         
+    }
 MyRobot bot = new MyRobot(hardwareMap, telemetry);                  // all the setup
+KodiConfig.setPursuitConstants(
+                0.7, 1.0, 300, // YOUR VALUES
+                0.7, 1.0, 300,
+                0.3, 0.5, 30);
+        KodiConfig.setTolerance(30, 3, 350, 1.5);
 ElapsedTime timer = new ElapsedTime();
 
 while (opModeInInit()) {
