@@ -198,6 +198,85 @@ The file ships with zeros here. **A zero is ignored** and leaves whatever `KodiC
 applied every time the robot is built** (every init) and overwrites a live KodiVisualizer edit, so copy the edits you
 like back into `setConstants()`.
 
+### Optional: keep every constant in one `PursuitConstants` class
+
+If you prefer keeping every pursuit, tolerance, timeout, Kalman filter, glide, and two-wheel scale number in one dedicated file, create `PursuitConstants.java` in your `TeamCode` package and call `PursuitConstants.apply()` inside `MyRobot.setConstants()`:
+
+```java
+package org.firstinspires.ftc.teamcode;
+
+import com.kodivisualizer.Config;
+import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
+
+@Config
+public final class PursuitConstants {
+
+    private PursuitConstants() {}
+
+    // 1. Strafe / Horizontal axis (X: +right)
+    public static double hV  = 0.80;   // Max strafe power [0..1]
+    public static double hA  = 0.80;   // Strafe acceleration ramp (power/s)
+    public static double hBr = 200.0;  // Strafe arctan brake distance (mm)
+
+    // 2. Forward / Vertical axis (Y: +forward)
+    public static double vV  = 0.76;   // Max forward power [0..1]
+    public static double vA  = 0.76;   // Forward acceleration ramp (power/s)
+    public static double vBr = 320.0;  // Forward arctan brake distance (mm)
+
+    // 3. Rotation / Heading axis (Theta: +CCW)
+    public static double rV  = 1.00;   // Max turn power [0..1]
+    public static double rA  = 1.00;   // Turn acceleration ramp (power/s)
+    public static double rBr = 190.0;  // Turn arctan brake distance (deg)
+
+    // 4. Tolerances & Pure Pursuit Lookahead
+    public static double toleranceXY = 35.0;  // Arrival distance threshold (mm)
+    public static double toleranceR  = 5.0;   // Arrival heading threshold (deg)
+    public static double targetR     = 250.0; // Base lookahead & pass-through radius (mm)
+    public static double targetT     = 1.8;   // Cross-track lookahead gain (keep >= 1.5)
+
+    // 5. Safety Timeout
+    public static double timeoutSec  = 6.0;   // Per-waypoint timeout in seconds (0 = disabled)
+
+    // 6. Kalman Velocity Filter (active only when BOTH > 0)
+    public static double kalmanQ = 0.10;      // Process noise (higher = reacts faster)
+    public static double kalmanR = 1.00;      // Measurement noise (higher = smoother)
+
+    // 7. Glide / Coast Prediction (for bot.near(...) early mechanism triggers)
+    public static double glideDecelFwd    = 2000.0; // Forward coast deceleration (mm/s^2; 0 = off)
+    public static double glideDecelStrafe = 3000.0; // Strafe coast deceleration (mm/s^2; 0 = off)
+
+    // 8. Two-Wheel Odometry Scale (leave 0 if using goBILDA Pinpoint)
+    public static double ticksPerMm = 0.0;    // e.g. 19.894 for goBILDA 4-bar 32 mm pod
+
+    public static void apply() {
+        KodiConfig.setPursuitConstants(
+                hV, hA, hBr,
+                vV, vA, vBr,
+                rV, rA, rBr
+        );
+        KodiConfig.setTolerance(toleranceXY, toleranceR, targetR, targetT);
+        KodiConfig.timeoutSec       = timeoutSec;
+        KodiConfig.kalmanQ          = kalmanQ;
+        KodiConfig.kalmanR          = kalmanR;
+        KodiConfig.glideDecelFwd    = glideDecelFwd;
+        KodiConfig.glideDecelStrafe = glideDecelStrafe;
+        if (ticksPerMm > 0) {
+            KodiConfig.TICKS_PER_MM = ticksPerMm;
+        }
+    }
+}
+```
+
+Then in `MyRobot.java`:
+
+```java
+public static void setConstants() {
+    PursuitConstants.apply();
+}
+```
+
+> **Note during live tuning:** `KodiConfig` is already marked with `@Config` in KodiVisualizer, and the follower reads `KodiConfig` every 10 ms while a path runs. Because `MyRobot.builder(...)` calls `setConstants()` every time you press **Init**, `PursuitConstants.apply()` overwrites `KodiConfig` at the next init. While tuning live between runs without redeploying, either edit **`KodiConfig`** in the **Config** tab (and comment out `PursuitConstants.apply()` until you finish tuning) or edit **`PursuitConstants`** before pressing **Init**, then paste your final numbers into `PursuitConstants.java` so they survive robot restarts.
+
 | Name | Meaning |
 |---|---|
 | `vV` `hV` `rV` | Largest power on each axis (forward, strafe, rotation) |
