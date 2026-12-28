@@ -78,4 +78,22 @@ public class VisualizerBridgeTest {
         bridge.send(new Point(2, 2, 2), motion, "RUNNING");
         assertTrue(KodiVisualizer.calls.isEmpty());
     }
+
+    @Test
+    public void tinyPoseAndSpeedValuesSnapToZeroWhileNormalValuesPassThrough() {
+        Point tinyPose = new Point(-1e-6, 1e-8, -5e-9);
+        MotionState tinyMotion = new MotionState(tinyPose, -1e-6, 1e-8, 0, 1e-8, -2e-6, tinyPose);
+        new VisualizerBridge().send(tinyPose, tinyMotion, "IDLE");
+        assertEquals("pose 0.0 0.0 0.0", KodiVisualizer.calls.get(0));
+        assertTrue(KodiVisualizer.calls.contains("put rawSpeed 0.0"));
+        assertTrue(KodiVisualizer.calls.contains("put filteredSpeed 0.0"));
+
+        KodiVisualizer.calls.clear();
+        Point normalPose = new Point(-0.001, 2.5, 90.0);
+        MotionState normalMotion = new MotionState(normalPose, 3, 4, 0, 6, 8, normalPose);
+        new VisualizerBridge().send(normalPose, normalMotion, "RUNNING");
+        assertEquals("pose -0.001 2.5 90.0", KodiVisualizer.calls.get(0));
+        assertTrue(KodiVisualizer.calls.contains("put rawSpeed 5.0"));
+        assertTrue(KodiVisualizer.calls.contains("put filteredSpeed 10.0"));
+    }
 }

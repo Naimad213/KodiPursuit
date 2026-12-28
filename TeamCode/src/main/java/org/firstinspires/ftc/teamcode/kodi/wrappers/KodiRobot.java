@@ -30,6 +30,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/*
+ * MOD LOG
+ * - 2026-12-28 | 30f90b0 | test | driveFieldCentric/stickPower (L229-L239): add null-safe, clamped field-centric manual drive for TeleOp.
+ */
+
 /**
  * The one-stop entry point: tell it what hardware you have, then drive. Units are millimetres and degrees. Build it with
  * {@link Builder}: {@code drive(DriveConstants)} and {@code localizer(PinpointConstants or TwoWheelConstants)} (the

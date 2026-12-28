@@ -4,6 +4,11 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+/*
+ * MOD LOG
+ * - 2026-12-28 | 30f90b0 | test | TeleOpTemplate/runOpMode/deadzone (L22-L70): new beginner field-centric TeleOp template with auto-cancel and intake.
+ */
+
 /**
  * A beginner TeleOp for the robot described in {@link MyRobot}: copy it into your own TeamCode and delete
  * {@code @Disabled}. Controls on gamepad 1: the left stick drives (field-centric: pushing it forward always drives the

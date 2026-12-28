@@ -1,5 +1,10 @@
 package org.firstinspires.ftc.teamcode.kodi.interfaces;
 
+/*
+ * MOD LOG
+ * - 2026-12-28 | 30f90b0 | test | class Javadoc (L8-L19): clarify subsystemId sets run order only, MotorTier sets sag power shed.
+ */
+
 /**
  * The base class for your own mechanisms (an intake, a lift, a claw): extend it, return an id from
  * {@code subsystemId()} and override only what you need, then register it with {@code robot.add(...)}. The robot's

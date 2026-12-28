@@ -2,6 +2,11 @@ package org.firstinspires.ftc.teamcode.kodi.wrappers;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
+/*
+ * MOD LOG
+ * - 2026-12-28 | 30f90b0 | test | addData (L294-L315): route Double/Float via addDouble(3), stop -0.0 and sci-notation prints.
+ */
+
 /**
  * FTC-legal {@code 10 Hz} ({@code 100 ms}) rate-throttled, zero-allocation Driver Station telemetry wrapper.
  *

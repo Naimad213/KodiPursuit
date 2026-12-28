@@ -30,6 +30,11 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
+/*
+ * MOD LOG
+ * - 2026-12-28 | 30f90b0 | test | snap/printTelemetry (L311-L328): snap tiny pose and stop coords to 0.0, stop -0.0 prints.
+ */
+
 /**
  * Localization from a goBILDA Pinpoint, or from two dead wheels plus the Control Hub IMU. Positions are in
  * <b>millimetres</b>, heading in <b>degrees</b> normalised to [0, 360), counter-clockwise positive.

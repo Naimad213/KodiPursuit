@@ -5,6 +5,11 @@ import org.firstinspires.ftc.teamcode.kodi.utils.Point;
 
 import java.lang.reflect.Method;
 
+/*
+ * MOD LOG
+ * - 2026-12-28 | 30f90b0 | test | snap/send (L54-L87): snap pose and speeds under 1e-5 to 0.0 before visualizer send.
+ */
+
 /**
  * Feeds KodiVisualizer from inside the robot so a team writes no visualiser code. It looks the visualiser class up by
  * name once (reflection, so KodiPursuit has no dependency on it); when the visualiser is not installed every call does

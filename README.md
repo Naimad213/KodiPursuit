@@ -34,7 +34,7 @@ repositories {
 }
 dependencies {
     implementation 'com.github.Naimad213:KodiPursuit:2.2.0'
-    implementation 'io.github.naimad213:kodivisualizer:2.0.0'
+    implementation 'io.github.naimad213:kodivisualizer:2.1.0'
 }
 ```
 

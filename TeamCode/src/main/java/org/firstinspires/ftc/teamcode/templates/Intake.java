@@ -6,6 +6,11 @@ import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
 import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiSubsystem;
 import org.firstinspires.ftc.teamcode.kodi.utils.MotorTier;
 
+/*
+ * MOD LOG
+ * - 2026-12-28 | 30f90b0 | test | addTelemetry/Javadoc (L14-L26, L67-L69): snap tiny intake power to 0.0; clarify scheduler phases and MotorTier.
+ */
+
 /**
  * The simplest possible mechanism, to copy and edit: a one-motor intake driven directly by power. From your OpMode you
  * call {@code collect()}, {@code eject()}, {@code stop()} or {@code setPower(p)}; these only remember the power. The

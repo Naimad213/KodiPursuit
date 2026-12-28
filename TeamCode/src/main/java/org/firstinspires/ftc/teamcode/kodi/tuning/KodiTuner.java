@@ -27,6 +27,17 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/*
+ * MOD LOG
+ * - 2026-12-28 | 30f90b0 | test | builtInTests/snap/WheelTest (L134-L225): add ToleranceTest, snap -0.0, motor amps + A-release guard.
+ * - 2026-12-28 | 30f90b0 | test | RunTest/SquareTest/ToleranceTest/ToleranceAdvice (L308-L532, L835-L873): add settling, final errors, alternating square, test 10.
+ * - 2026-12-28 | 30f90b0 | test | LocalizationCheck/SelfCheck/KalmanTune/PathMetrics (L227-L306, L629-L833): snap pose, plain Kalman Q/R, stop cleanup, final heading err.
+ * - 2026-12-28 | uncommitted (verify-fix) | test | WheelTest.ampsText (L186-L188): guard !Double.isFinite so Inf prints n/a.
+ * - 2026-12-28 | uncommitted (verify-fix) | test | RunTest.loop (L378-L396): skip Settling on non-FINISHED; hide settled text under 0.05 s.
+ * - 2026-12-28 | uncommitted (verify-fix) | test | ToleranceTest.atRest (L515-L518): require abs(omega) < REST_DEG_S (5.0) plus speed < REST_MM_S.
+ * - 2026-12-28 | uncommitted (verify-fix) | test | KalmanTune.loop (L745-L749): guard Double.isFinite on kalmanQ/R before BigDecimal.valueOf.
+ */
+
 /**
  * The whole on-robot tuning toolkit in one class: an OpMode that walks you through set-up, with every result shown on
  * the Driver Station telemetry (sent at most 10 times a second). Subclass it and implement {@code setup} to return your
@@ -173,7 +184,7 @@ public abstract class KodiTuner extends LinearOpMode {
         }
 
         private static String ampsText(double v) {
-            return Double.isNaN(v) ? "n/a" : String.format("%.2f A", snap(v, 0.005));
+            return !Double.isFinite(v) ? "n/a" : String.format("%.2f A", snap(v, 0.005));
         }
 
         @Override public boolean loop(KodiRobot r, Gamepad g, Telemetry t) {
@@ -364,7 +375,7 @@ public abstract class KodiTuner extends LinearOpMode {
                 } else {
                     t.addData("Settling", "%.1f s", sec - finishSec);
                 }
-                if (outcome != null && atRest(r, sec - finishSec)) {
+                if (outcome != null && (outcome != PathStatus.FINISHED || atRest(r, sec - finishSec))) {
                     running = false;
                     settleSec = sec - finishSec;
                     KodiConfig.fill(params);
@@ -382,7 +393,7 @@ public abstract class KodiTuner extends LinearOpMode {
                 if (!Double.isNaN(heading)) {
                     end += String.format("  heading %.1f deg (tol %.1f)", heading, params.toleranceR);
                 }
-                if (settleSec > 0) end += String.format("  settled in %.1f s", settleSec);
+                if (settleSec >= 0.05) end += String.format("  settled in %.1f s", settleSec);
                 t.addData("Final error", end);
                 for (String s : advice) t.addLine("-> " + s);
             }
@@ -474,8 +485,8 @@ public abstract class KodiTuner extends LinearOpMode {
     }
 
     static final class ToleranceTest extends RunTest {
-        private static final double HOP_MM = 400, TURN_DEG = 45, REST_MM_S = 30.0, MAX_SETTLE_SEC = 3.0,
-                HINT_SEC = 2.5;
+        private static final double HOP_MM = 400, TURN_DEG = 45, REST_MM_S = 30.0, REST_DEG_S = 5.0,
+                MAX_SETTLE_SEC = 3.0, HINT_SEC = 2.5;
 
         private double originX, originY, originHeading;
 
@@ -502,7 +513,8 @@ public abstract class KodiTuner extends LinearOpMode {
         }
 
         @Override protected boolean atRest(KodiRobot r, double sinceFinishSec) {
-            return r.motion().speed() < REST_MM_S || sinceFinishSec >= MAX_SETTLE_SEC;
+            MotionState m = r.motion();
+            return (m.speed() < REST_MM_S && Math.abs(m.omega) < REST_DEG_S) || sinceFinishSec >= MAX_SETTLE_SEC;
         }
 
         @Override protected void showRunning(Telemetry t, double sec) {
@@ -730,7 +742,9 @@ public abstract class KodiTuner extends LinearOpMode {
             double filtered = Math.hypot(m.fvx, m.fvy);
             maxRaw = Math.max(maxRaw, raw);
             maxFiltered = Math.max(maxFiltered, filtered);
-            t.addData("Filter", KodiConfig.kalmanQ > 0 && KodiConfig.kalmanR > 0
+            boolean filterOn = Double.isFinite(KodiConfig.kalmanQ) && Double.isFinite(KodiConfig.kalmanR)
+                    && KodiConfig.kalmanQ > 0 && KodiConfig.kalmanR > 0;
+            t.addData("Filter", filterOn
                     ? "ON  Q " + BigDecimal.valueOf(KodiConfig.kalmanQ).toPlainString() + "  R "
                     + BigDecimal.valueOf(KodiConfig.kalmanR).toPlainString() : "OFF (set kalmanQ and kalmanR above 0)");
             t.addData("Raw speed", "%.0f mm/s   peak %.0f", raw, maxRaw);

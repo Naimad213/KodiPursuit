@@ -18,6 +18,11 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+/*
+ * MOD LOG
+ * - 2026-12-28 | 30f90b0 | test | snap/printTelemetry (L218-L235): snap tiny error and power telemetry to 0.0, stop -0.0 prints.
+ */
+
 /**
  * Pure Pursuit path follower. The maths lives in {@link PursuitController}; this class queues waypoints and runs the
  * controller from a timer (a single-thread scheduled executor named "KodiPursuit", one step every 10 ms, no sleeping

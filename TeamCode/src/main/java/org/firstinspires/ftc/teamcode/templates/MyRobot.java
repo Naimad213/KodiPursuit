@@ -12,6 +12,12 @@ import org.firstinspires.ftc.teamcode.kodi.builders.PinpointConstants;
 import org.firstinspires.ftc.teamcode.kodi.builders.TwoWheelConstants;
 import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
 
+/*
+ * MOD LOG
+ * - 2026-12-28 | 30f90b0 | test | ctors/setConstants/builder (L72-L122): add start-pose ctor and typed-nonzero config helpers; drop createRobot.
+ * - 2026-12-28 | 30f90b0 | test | update (L128-L139): add update(Runnable) hook for extra OpMode telemetry inside 10 Hz frame.
+ */
+
 /**
  * Everything about your robot that is not the autonomous itself, so that your OpModes only contain their steps. Copy it
  * into your TeamCode and edit it once; the auto and the tuner both build the robot from here, so a name is never typed
