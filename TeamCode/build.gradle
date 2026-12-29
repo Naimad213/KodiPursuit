@@ -47,14 +47,14 @@ dependencies {
     compileOnly 'org.firstinspires.ftc:FtcCommon:12.0.0'
 
     // @Config in KodiConfig comes from KodiVisualizer
-    compileOnly 'io.github.naimad213:kodivisualizer:2.0.0'
+    compileOnly 'io.github.naimad213:kodivisualizer:2.1.0'
 
     // JVM unit tests (./gradlew :TeamCode:testDebugUnitTest)
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.firstinspires.ftc:RobotCore:12.0.0'
     testImplementation 'org.firstinspires.ftc:Hardware:12.0.0'
     testImplementation 'org.firstinspires.ftc:FtcCommon:12.0.0'
-    testCompileOnly 'io.github.naimad213:kodivisualizer-core:2.0.0'
+    testCompileOnly 'io.github.naimad213:kodivisualizer-core:2.1.0'
 }
 
 // ==========================================
@@ -74,7 +74,7 @@ afterEvaluate {
 
                 groupId = 'com.github.Naimad213'
                 artifactId = 'KodiPursuit'
-                version = '2.2.0'
+                version = '2.3.0'
             }
         }
         repositories {

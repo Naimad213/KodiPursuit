@@ -4,7 +4,7 @@
 
 <br/>
 
-[![JitPack](https://img.shields.io/badge/KodiPursuit-2.2.0-D94194?style=for-the-badge&logo=gradle&logoColor=white)](https://jitpack.io/#Naimad213/KodiPursuit)
+[![JitPack](https://img.shields.io/badge/KodiPursuit-2.3.0-D94194?style=for-the-badge&logo=gradle&logoColor=white)](https://jitpack.io/#Naimad213/KodiPursuit)
 [![KodiVisualizer](https://img.shields.io/badge/KodiVisualizer-2.1.0-B3FA3C?style=for-the-badge&labelColor=18151d)](https://github.com/Naimad213/KodiVisualiser)
 [![FTC SDK](https://img.shields.io/badge/FTC_SDK-12.0.0-26212b?style=for-the-badge)](https://github.com/FIRST-Tech-Challenge/FtcRobotController)
 [![Java](https://img.shields.io/badge/Java-8-26212b?style=for-the-badge)](https://adoptium.net/)
@@ -61,7 +61,7 @@ repositories {
     maven { url 'https://naimad213.github.io/KodiVisualiser/maven' }
 }
 dependencies {
-    implementation 'com.github.Naimad213:KodiPursuit:2.2.0'
+    implementation 'com.github.Naimad213:KodiPursuit:2.3.0'
     implementation 'io.github.naimad213:kodivisualizer:2.1.0'
 }
 ```
