@@ -34,7 +34,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Checks what the square and tolerance tuning tests queue on the follower, when the square moves on to its next run,
+ * Checks what the square and tolerance tuning tests queue on KodiPursuit, when the square moves on to its next run,
  * and the tolerance advice.
  */
 public class TunerRunsTest {
@@ -113,19 +113,19 @@ public class TunerRunsTest {
                 });
     }
 
-    private final RecordingPursuit follower = new RecordingPursuit();
+    private final RecordingPursuit kodiPursuit = new RecordingPursuit();
 
     @Test
     public void theSquareHasFourLegsAndTheNextRunOnlyTurnsBack() {
         SquareTest square = new SquareTest();
-        double[] target = square.queue(follower, new Point(0, 0, 0), 0);
-        assertEquals("[0,600, 600,600, 600,0, 0,0,90]", follower.calls.toString());
+        double[] target = square.queue(kodiPursuit, new Point(0, 0, 0), 0);
+        assertEquals("[0,600, 600,600, 600,0, 0,0,90]", kodiPursuit.calls.toString());
         assertArrayEquals(new double[]{0, 0, 90}, target, 1e-9);
         assertEquals(TuningAdvice.Kind.PATH, square.kind());
 
-        follower.calls.clear();
-        target = square.queue(follower, new Point(0, 0, 90), 1);
-        assertEquals("[0,0,0]", follower.calls.toString());
+        kodiPursuit.calls.clear();
+        target = square.queue(kodiPursuit, new Point(0, 0, 90), 1);
+        assertEquals("[0,0,0]", kodiPursuit.calls.toString());
         assertArrayEquals(new double[]{0, 0, 0}, target, 1e-9);
         assertEquals(TuningAdvice.Kind.HEADING, square.kind());
     }
@@ -141,10 +141,10 @@ public class TunerRunsTest {
     @Test
     public void theToleranceHopGoesOutAndBackToTheFirstStart() {
         ToleranceTest hop = new ToleranceTest();
-        double[] out = hop.queue(follower, new Point(100, 200, 350), 0);
-        double[] back = hop.queue(follower, new Point(130, 590, 40), 1);
-        double[] again = hop.queue(follower, new Point(90, 210, 0), 2);
-        assertEquals("[100,600,35, 100,200,350, 100,600,35]", follower.calls.toString());
+        double[] out = hop.queue(kodiPursuit, new Point(100, 200, 350), 0);
+        double[] back = hop.queue(kodiPursuit, new Point(130, 590, 40), 1);
+        double[] again = hop.queue(kodiPursuit, new Point(90, 210, 0), 2);
+        assertEquals("[100,600,35, 100,200,350, 100,600,35]", kodiPursuit.calls.toString());
         assertArrayEquals(new double[]{100, 600, 35}, out, 1e-9);
         assertArrayEquals(new double[]{100, 200, 350}, back, 1e-9);
         assertArrayEquals(out, again, 1e-9);

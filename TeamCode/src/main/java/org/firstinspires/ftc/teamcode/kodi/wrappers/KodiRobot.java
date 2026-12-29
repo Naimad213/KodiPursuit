@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /*
  * MOD LOG
  * - 2026-12-28 | 30f90b0 | test | driveFieldCentric/stickPower (L229-L239): add null-safe, clamped field-centric manual drive for TeleOp.
+ * - 2026-12-29 | pre-release | pre-release | kodiPursuit field/accessor/Javadoc: standardize pursuit naming to kodiPursuit across class.
  */
 
 /**
@@ -44,16 +45,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * {@link KodiConfigException} instead of returning a safe robot that lists every problem on telemetry.
  * It owns motor write caching and battery compensation, the hub bulk reads (MANUAL, cleared by the odometry timer so your
  * loop does not have to, restored to AUTO by {@code shutdown}), the odometry timer, the subsystem scheduler and the 10 Hz
- * telemetry gate. {@code follower()} is the path follower; {@code add(...)} registers your {@link KodiSubsystem}s (lower
+ * telemetry gate. {@code kodiPursuit()} is the Pure Pursuit path controller; {@code add(...)} registers your {@link KodiSubsystem}s (lower
  * id runs first) and {@code update()} runs them (at most once every 5 ms, so a tight OpMode loop is fine, no sleeping
  * needed); {@code motor(name, reversed, tier)} makes a write-cached, battery-budgeted {@link KodiMotor} for one (a wrong
  * name joins {@code getProblems()} without making {@code isOk()} false); {@code initLoop()} prints the init screen at
  * 10 Hz (pose, NOT TUNED, problems); {@code near(x, y, r)} says whether the robot is about to stop within r mm of a
  * point. {@code driveFieldCentric(x, y, r)} is manual driving in the field frame of the current heading (x = right,
  * y = forward, r = clockwise, each -1 to 1; other finite values are clamped, non-finite ones count as 0); it does
- * nothing while the follower is busy, so it never fights a path, after {@code emergencyStop} or {@code shutdown}, or
+ * nothing while {@code kodiPursuit} is busy, so it never fights a path, after {@code emergencyStop} or {@code shutdown}, or
  * when setup failed. Telemetry goes through the 10 Hz gate: {@code printTelemetry()} plus {@code telemetryDue()}, the {@code add...}
- * calls and {@code sendTelemetry()}, or just {@code flushTelemetry()}. {@code follower}, {@code pose}, {@code motion},
+ * calls and {@code sendTelemetry()}, or just {@code flushTelemetry()}. {@code kodiPursuit}, {@code pose}, {@code motion},
  * {@code predictedPose} and {@code speed} never return null even when setup failed (they fall back to zeros).
  * {@code shutdown} ticks the scheduler once so every subsystem writes its current state (set mechanisms to off first),
  * stops the path, zeroes every motor, stops the odometry timer and hands hub caching back to the SDK; it is safe to call
@@ -75,7 +76,7 @@ public final class KodiRobot {
     private volatile boolean stopped = false;
     private volatile OpModeGuard guard;
     private final VisualizerBridge visualizer = new VisualizerBridge();
-    private final KodiPursuit follower;
+    private final KodiPursuit kodiPursuit;
     private final KodiMecanumDrive drive;
     private final KodiLocalizationHardware localization;
     private final LynxHubManager hubManager;
@@ -88,10 +89,10 @@ public final class KodiRobot {
     private final List<String> subsystemProblems = new ArrayList<>();
     private final PursuitParams tuning = new PursuitParams();
 
-    private KodiRobot(KodiPursuit follower, KodiMecanumDrive drive, KodiLocalizationHardware localization,
+    private KodiRobot(KodiPursuit kodiPursuit, KodiMecanumDrive drive, KodiLocalizationHardware localization,
                       LynxHubManager hubManager, PowerBudgeter budgeter, Telemetry telemetry,
                       HardwareMap hardwareMap, List<String> problems) {
-        this.follower = follower;
+        this.kodiPursuit = kodiPursuit;
         this.drive = drive;
         this.localization = localization;
         this.hubManager = hubManager;
@@ -106,8 +107,8 @@ public final class KodiRobot {
         this.guard = OpModeGuard.attach(hardwareMap, this::quietShutdown);
     }
 
-    public KodiPursuit follower() {
-        return follower;
+    public KodiPursuit kodiPursuit() {
+        return kodiPursuit;
     }
 
     public Scheduler scheduler() {
@@ -222,14 +223,14 @@ public final class KodiRobot {
         if (now - lastUpdateNs < UPDATE_PERIOD_NS) return false;
         lastUpdateNs = now;
         scheduler.update();
-        visualizer.send(pose(), motion(), follower.status().name());
+        visualizer.send(pose(), motion(), kodiPursuit.status().name());
         return true;
     }
 
     public void driveFieldCentric(double x, double y, double r) {
         if (drive == null) return;
         synchronized (drive) {
-            if (stopped || shutDown.get() || follower.busy()) return;
+            if (stopped || shutDown.get() || kodiPursuit.busy()) return;
             drive.driveFieldCentric(stickPower(x), stickPower(y), stickPower(r), pose().theta);
         }
     }
@@ -274,11 +275,11 @@ public final class KodiRobot {
 
     public void printTelemetry() {
         if (!isOk()) {
-            follower.printTelemetry();
+            kodiPursuit.printTelemetry();
             return;
         }
         localization.printTelemetry(telemetry);
-        follower.printTelemetry();
+        kodiPursuit.printTelemetry();
         telemetry.addData("Battery", "%.2f V%s", batteryVoltage(),
                 budgeter.isLoadShedActive() ? " (LOAD SHED)" : "");
         for (int i = 0; i < subsystemProblems.size(); i++) {
@@ -295,7 +296,7 @@ public final class KodiRobot {
     public void emergencyStop() {
         stopped = true;
         try {
-            follower.lockout();
+            kodiPursuit.lockout();
         } catch (RuntimeException ignored) {
         }
         try {
@@ -319,7 +320,7 @@ public final class KodiRobot {
         guard = null;
         if (g != null) g.detach();
         try {
-            follower.shutdown();
+            kodiPursuit.shutdown();
         } catch (RuntimeException ignored) {
         }
         try {
@@ -548,8 +549,8 @@ public final class KodiRobot {
                         telemetry, hw, problems));
             }
 
-            KodiPursuit follower = b.build();
-            return withStart(new KodiRobot(follower, b.getDrive(), b.getLocalization(), hub, budgeter, telemetry, hw,
+            KodiPursuit kodiPursuit = b.build();
+            return withStart(new KodiRobot(kodiPursuit, b.getDrive(), b.getLocalization(), hub, budgeter, telemetry, hw,
                     new ArrayList<String>()));
         }
 

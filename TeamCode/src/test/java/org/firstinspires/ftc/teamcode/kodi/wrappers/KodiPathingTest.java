@@ -23,7 +23,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 
 /**
- * Runs the real follower timer against a fake drive and a fake localization (no hardware) to check what happens when
+ * Runs the real pursuit timer against a fake drive and a fake localization (no hardware) to check what happens when
  * things go wrong: an Error thrown by the drive, kill() while driving, execute() called twice, shutdown() called twice,
  * and the timer thread disappearing by itself once a path has ended.
  */
