@@ -818,3 +818,9 @@ tuner test 8 (self-check). The examples you copy are in `templates/`. The origin
 - **goBILDA** for the Pinpoint odometry computer; the library uses the driver that ships with the FTC SDK.
 - The write-cached motors, battery power budgeting, hub management, telemetry gate, scheduler and Kalman filter come
   from UrsacheMihai from FTC TEAM KODIKAS ROBOTICS #24032.
+
+## Contact
+
+* **EMAIL:** contact@kodikas.site
+* **INSTAGRAM: team_kodikas** or https://tinyurl.com/55vpc3be
+* **FACEBOOK: Kodikas Robotics** https://www.facebook.com/kodikas.robotics/
