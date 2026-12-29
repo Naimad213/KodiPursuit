@@ -1,10 +1,15 @@
 package org.firstinspires.ftc.teamcode.kodi.math;
 
+/*
+ * MOD LOG
+ * - 2026-12-29 | pre-release | pre-release | Javadoc: use KodiPursuit naming.
+ */
+
 /**
  * Pure (Android-free) pursuit and drivetrain math: static functions on primitives, unit-tested on a normal JVM.
  * Units: millimetres and degrees. {@code followPoint} projects the robot onto the line through A and B and aims
  * {@code targetR + targetT * crossTrackError} further along it (never less than {@link #MIN_LOOKAHEAD_MM}, so a bad
- * tuning value cannot stall the follower), or at B itself when that point would pass it. {@code mecanumMix} takes
+ * tuning value cannot stall KodiPursuit), or at B itself when that point would pass it. {@code mecanumMix} takes
  * x = strafe right, y = forward, r = rotation (positive = clockwise) and normalises the four wheel powers.
  * {@code fieldToRobot} / {@code robotToField} rotate vectors by a heading in degrees (counter-clockwise positive): field
  * X is strafe-right and field Y is forward at heading 0.

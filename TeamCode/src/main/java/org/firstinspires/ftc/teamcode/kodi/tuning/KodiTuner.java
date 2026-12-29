@@ -36,6 +36,7 @@ import java.util.List;
  * - 2026-12-28 | uncommitted (verify-fix) | test | RunTest.loop (L378-L396): skip Settling on non-FINISHED; hide settled text under 0.05 s.
  * - 2026-12-28 | uncommitted (verify-fix) | test | ToleranceTest.atRest (L515-L518): require abs(omega) < REST_DEG_S (5.0) plus speed < REST_MM_S.
  * - 2026-12-28 | uncommitted (verify-fix) | test | KalmanTune.loop (L745-L749): guard Double.isFinite on kalmanQ/R before BigDecimal.valueOf.
+ * - 2026-12-29 | pre-release | pre-release | RunTest/SelfCheck: use r.kodiPursuit() and checkPursuit().
  */
 
 /**
@@ -343,7 +344,7 @@ public abstract class KodiTuner extends LinearOpMode {
             boolean a = g.a && !prevA;
             prevA = g.a;
             Point p = r.pose();
-            KodiPursuit f = r.follower();
+            KodiPursuit f = r.kodiPursuit();
 
             if (!running) {
                 t.addLine("Clear space around the robot, then press A to run. Edit KodiConfig in KodiVisualizer "
@@ -401,7 +402,7 @@ public abstract class KodiTuner extends LinearOpMode {
         }
 
         @Override public void stop(KodiRobot r) {
-            r.follower().kill();
+            r.kodiPursuit().kill();
             reset();
         }
     }
@@ -643,7 +644,7 @@ public abstract class KodiTuner extends LinearOpMode {
             if (g.a && !prevA && phase == 0) runChecks(r);
             prevA = g.a;
             if (phase == 1 && wait.milliseconds() >= 250) checkTimers(r);
-            else if (phase == 2 && wait.milliseconds() >= 150) checkFollower(r);
+            else if (phase == 2 && wait.milliseconds() >= 150) checkPursuit(r);
             for (String s : lines) t.addLine(s);
             if (phase != 0) t.addLine("... checking");
             return false;
@@ -686,15 +687,15 @@ public abstract class KodiTuner extends LinearOpMode {
             add(m.getHardwareWriteCount() - before == 0, "Motor write caching",
                     "50 identical stop commands -> " + (m.getHardwareWriteCount() - before) + " hub writes");
 
-            r.follower().goTo(Double.NaN, 0).goTo(0, Double.POSITIVE_INFINITY);
-            r.follower().execute();
+            r.kodiPursuit().goTo(Double.NaN, 0).goTo(0, Double.POSITIVE_INFINITY);
+            r.kodiPursuit().execute();
             wait.reset();
             phase = 2;
         }
 
-        private void checkFollower(KodiRobot r) {
-            KodiPursuit f = r.follower();
-            add(f.finished(), "The follower ignores NaN waypoints and finishes", f.status().toString());
+        private void checkPursuit(KodiRobot r) {
+            KodiPursuit f = r.kodiPursuit();
+            add(f.finished(), "KodiPursuit ignores NaN waypoints and finishes", f.status().toString());
 
             Scheduler s = new Scheduler();
             StringBuilder order = new StringBuilder();
@@ -715,7 +716,7 @@ public abstract class KodiTuner extends LinearOpMode {
         @Override public void stop(KodiRobot r) {
             phase = 0;
             lines.clear();
-            r.follower().kill();
+            r.kodiPursuit().kill();
             r.drive().stop();
         }
     }

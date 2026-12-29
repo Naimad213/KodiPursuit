@@ -16,6 +16,7 @@ import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
  * MOD LOG
  * - 2026-12-28 | 30f90b0 | test | ctors/setConstants/builder (L72-L122): add start-pose ctor and typed-nonzero config helpers; drop createRobot.
  * - 2026-12-28 | 30f90b0 | test | update (L128-L139): add update(Runnable) hook for extra OpMode telemetry inside 10 Hz frame.
+ * - 2026-12-29 | pre-release | pre-release | kodiPursuit/setConstants/update/updateWithTelemetry: expose kodiPursuit, delegate config helpers to KodiConfig, make update() telemetry-free.
  */
 
 /**
@@ -29,19 +30,19 @@ import org.firstinspires.ftc.teamcode.kodi.utils.KodiConfig;
  * the pod offsets in millimetres (also set {@code KodiConfig.TICKS_PER_MM} for your wheels). {@code builder(...)} joins
  * the drivetrain with one localizer. To use two dead wheels instead of a Pinpoint, change the one line
  * {@code .localizer(pinpointConstants)} to {@code .localizer(twoWheelConstants)}; the library works out the rest.
- * <p>{@code setConstants()} is where your tuned numbers go, typed once: the arguments of {@code applyPursuitConstants}
+ * <p>{@code setConstants()} is where your tuned numbers go, typed once: the arguments of {@code KodiConfig.applyPursuitConstants}
  * are max power, acceleration and brake distance for strafe ({@code h}), forward ({@code v}) and rotation ({@code r}),
- * those of {@code applyTolerance} are the position tolerance, heading tolerance and the lookaheads {@code targetR} and
+ * those of {@code KodiConfig.applyTolerance} are the position tolerance, heading tolerance and the lookaheads {@code targetR} and
  * {@code targetT}. They ship as zeros so that an untuned robot cannot move. A zero here means "not typed": it leaves the
  * value {@code KodiConfig} already has (for example one tuned live in KodiVisualizer), while a nonzero number is applied
  * every time the robot is built and so replaces a live edit. {@code builder(...)} calls it.
  * <p>The bottom half is what your OpMode calls. The constructor builds the {@link KodiRobot}, creates your subsystems
  * and adds them (add yours in the same place; the lowest id runs first). The longer constructor also takes a start pose,
  * which only places the robot on the KodiVisualizer field and does not move the odometry. {@code initLoop()} shows the init screen,
- * {@code update()} runs the robot and prints telemetry at 10 Hz ({@code update(extraTelemetry)} also runs your
- * {@code robot.addData(...)} and similar calls inside that same frame), {@code near()} says whether the robot is about to stop
- * within a radius of a point (so a mechanism can start while the robot is still gliding in), and {@code shutdown()}
- * stops every mechanism and then the robot.
+ * {@code update()} runs only {@code robot.update()} with zero telemetry overhead for lowest Control Hub latency
+ * ({@code updateWithTelemetry()} and {@code update(extraTelemetry)} opt into 10 Hz Driver Station telemetry), {@code near()}
+ * says whether the robot is about to stop within a radius of a point (so a mechanism can start while the robot is still
+ * gliding in), and {@code shutdown()} stops every mechanism and then the robot.
  */
 public class MyRobot {
     public static DriveConstants driveConstants = new DriveConstants()
@@ -64,7 +65,7 @@ public class MyRobot {
             .podOffsets(0, -120);
 
     public final KodiRobot robot;
-    public final KodiPursuit follower;
+    public final KodiPursuit kodiPursuit;
     public final Intake intake;
 
     private final Telemetry telemetry;
@@ -81,37 +82,18 @@ public class MyRobot {
     private MyRobot(KodiRobot.Builder builder, Telemetry telemetry) {
         this.telemetry = telemetry;
         robot = builder.build();
-        follower = robot.follower();
+        kodiPursuit = robot.kodiPursuit();
 
         intake = new Intake(robot);
         robot.add(intake);
     }
 
     public static void setConstants() {
-        applyPursuitConstants(
+        KodiConfig.applyPursuitConstants(
                 0, 0, 0,
                 0, 0, 0,
                 0, 0, 0);
-        applyTolerance(0, 0, 0, 0);
-    }
-
-    public static void applyPursuitConstants(double hV, double hA, double hBr,
-                                             double vV, double vA, double vBr,
-                                             double rV, double rA, double rBr) {
-        KodiConfig.setPursuitConstants(
-                typedOr(hV, KodiConfig.hV), typedOr(hA, KodiConfig.hA), typedOr(hBr, KodiConfig.hBr),
-                typedOr(vV, KodiConfig.vV), typedOr(vA, KodiConfig.vA), typedOr(vBr, KodiConfig.vBr),
-                typedOr(rV, KodiConfig.rV), typedOr(rA, KodiConfig.rA), typedOr(rBr, KodiConfig.rBr));
-    }
-
-    public static void applyTolerance(double toleranceXY, double toleranceR, double targetR, double targetT) {
-        KodiConfig.setTolerance(
-                typedOr(toleranceXY, KodiConfig.toleranceXY), typedOr(toleranceR, KodiConfig.toleranceR),
-                typedOr(targetR, KodiConfig.targetR), typedOr(targetT, KodiConfig.targetT));
-    }
-
-    private static double typedOr(double typed, double current) {
-        return typed != 0 ? typed : current;
+        KodiConfig.applyTolerance(0, 0, 0, 0);
     }
 
     public static KodiRobot.Builder builder(HardwareMap hardwareMap, Telemetry telemetry) {
@@ -126,6 +108,10 @@ public class MyRobot {
     }
 
     public void update() {
+        robot.update();
+    }
+
+    public void updateWithTelemetry() {
         update(null);
     }
 

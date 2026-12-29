@@ -1,12 +1,40 @@
-# KodiPursuit
+<div align="center">
 
-A pure-pursuit path follower for FTC robots, built to be easy to read and quick to tune. You describe your
-hardware once, run **one** tuner OpMode, and drive. It works with a mecanum drivetrain and either a
-**goBILDA Pinpoint** or **two dead wheels + the Control Hub IMU**. It also runs your mechanisms alongside the
-path (subsystems, one scheduler, plain `switch` and `if` for the steps), so an autonomous is one readable file. 
+![KodiPursuit by Kodikas Robotics #24032](docs/banner.svg)
+
+<br/>
+
+[![JitPack](https://img.shields.io/badge/KodiPursuit-2.2.0-D94194?style=for-the-badge&logo=gradle&logoColor=white)](https://jitpack.io/#Naimad213/KodiPursuit)
+[![KodiVisualizer](https://img.shields.io/badge/KodiVisualizer-2.1.0-B3FA3C?style=for-the-badge&labelColor=18151d)](https://github.com/Naimad213/KodiVisualiser)
+[![FTC SDK](https://img.shields.io/badge/FTC_SDK-12.0.0-26212b?style=for-the-badge)](https://github.com/FIRST-Tech-Challenge/FtcRobotController)
+[![Java](https://img.shields.io/badge/Java-8-26212b?style=for-the-badge)](https://adoptium.net/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-26212b?style=for-the-badge)](LICENSE)
+
+**Pure-pursuit pathing, mechanisms, and 10-test on-robot tuning for FTC.**
+
+Describe hardware once. Run one tuner OpMode. Drive.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <h3>100 Hz Timer Loop</h3>
+      <sub>Zero <code>sleep()</code>. Zero hot-path GC. Telemetry opt-in so Control Hub loop latency stays flat.</sub>
+    </td>
+    <td align="center" width="50%">
+      <h3>Pinpoint or 2 Dead Wheels</h3>
+      <sub>Switch localizers with one line in <code>MyRobot</code>. Live tuning &amp; field view in <a href="https://github.com/Naimad213/KodiVisualiser">KodiVisualizer</a>.</sub>
+    </td>
+  </tr>
+</table>
+
+[Install](#step-1-install) · [Setup](#step-3-describe-your-robot) · [Tuner](#step-4-run-the-tuner) · [Constants](#step-5-save-your-numbers) · [Pathing](#how-goto-and-kodipursuit-work) · [TeleOp](#teleop) · [Troubleshooting](#troubleshooting) · [Contact](#contact)
+
+</div>
+
+---
 
 > **Units everywhere: millimetres and degrees.** Heading is counter-clockwise positive, 0 to 360.
-> At heading 0: **+X is the robot's right, +Y is forward.** The robot starts an OpMode at (0, 0) facing 0.
+> At heading 0: **+X is the robot's right, +Y is forward.** The robot starts an OpMode at `(0, 0)` facing `0`.
 
 Follow the steps in order. Each one ends with how to tell it worked.
 
@@ -14,8 +42,8 @@ Follow the steps in order. Each one ends with how to tell it worked.
 2. [Name your hardware](#step-2-name-your-hardware)
 3. [Describe your robot](#step-3-describe-your-robot): [Pinpoint](#option-a-gobilda-pinpoint) or [two wheels + IMU](#option-b-two-dead-wheels--control-hub-imu)
 4. [Run the tuner](#step-4-run-the-tuner)
-5. [Save your numbers](#-5-save-your-numbers)
-6. [Drive your first path](#-6-drive-your-first-path), then [how `goTo` and the pursuit work](#how-goto-and-the-pursuit-work) and [choosing coordinates and tolerances](#choosing-coordinates-and-tolerances)
+5. [Save your numbers](#step-5-save-your-numbers)
+6. [Drive your first path](#step-6-drive-your-first-path), then [how `goTo` and KodiPursuit work](#how-goto-and-kodipursuit-work) and [choosing coordinates and tolerances](#choosing-coordinates-and-tolerances)
 7. [Try the sample auto](#step-7-try-the-sample-auto) and the [sample TeleOp](#teleop)
 8. [Write your first subsystem](#step-8-write-your-first-subsystem-and-its-priority)
 9. [Telemetry](#step-9-telemetry-at-10-hz)
@@ -54,9 +82,9 @@ examples; whatever you choose here is what you type in Step 3.
 | Vertical (forward) dead wheel (Option B) | `verticalEncoder` | Configured as a **motor** on the port the pod's encoder cable is plugged into |
 | Horizontal (strafe) dead wheel (Option B) | `horizontalEncoder` | Same: a motor entry on its encoder port |
 | Control Hub IMU (Option B) | `imu` | The default; change it with `.imuName("...")` |
-| Intake motor (Steps 7 and 8, optional) | `intake` | A motor |
+| Intake motor (Steps 7 and 8, optional) | `intake` | - |
 
-**Worked when:** the Driver Station shows the configuration as active with no red devices.
+**Worked when:** the Driver Station shows the configuration as active.
 
 ## Step 3: Describe your robot
 
@@ -87,6 +115,7 @@ public static TwoWheelConstants twoWheelConstants = new TwoWheelConstants()
         .podOffsets(0, -120);                   // pod offsets in mm, see below
 
 public static KodiRobot.Builder builder(HardwareMap hardwareMap, Telemetry telemetry) {
+    setConstants();
     return new KodiRobot.Builder(hardwareMap, telemetry)
             .drive(driveConstants)
             .localizer(pinpointConstants);      // or .localizer(twoWheelConstants)
@@ -95,7 +124,7 @@ public static KodiRobot.Builder builder(HardwareMap hardwareMap, Telemetry telem
 
 That last line is the **only** choice you make between a Pinpoint and two dead wheels: the library works out in the
 background how to read the robot's position from whichever constants object you hand it. If a name is wrong,
-`build()` does **not** crash: every problem is listed on telemetry and the follower does nothing until you fix them.
+`build()` does **not** crash: every problem is listed on telemetry and KodiPursuit does nothing until you fix them.
 (`.strict()` on the builder makes it throw one exception that lists them all, if you prefer.) The older long form
 (`.mecanum(...)`, `.reverseMotors(...)`, `.pinpoint(...)`, `.twoWheel(...)`) still works and does the same.
 
@@ -153,18 +182,18 @@ START + A also binds a gamepad, so bind your gamepads during init, before pressi
 
 | Test | What you do | What it settles |
 |---|---|---|
-| 1. Motor directions | Hold Y / B / X / A for each wheel (with no button held the sticks drive the robot); the telemetry shows each drive motor's power and current in amps | Which motors need `reversed = true` in `DriveConstants`. Every wheel must spin forward. |
+| 1. Motor directions | Hold Y / B / X / A for each wheel (with no button held the sticks drive the robot); telemetry shows each drive motor's power and current in amps | Which motors need `reversed = true` in `DriveConstants`. Every wheel must spin forward. |
 | 2. Localization check | Push the robot forward, right and turn it by hand, press A after each | Whether X, Y and heading go the right way. It names the fix: `.forwardIsX(true)`, `.encoderDirections(...)` or the hub orientation. |
 | 3. Forward speed | Watch it drive 1000 mm and back | `vV` (max power), `vA` (acceleration), `vBr` (brake distance, mm) |
 | 4. Strafe speed | Same, sideways | `hV`, `hA`, `hBr` |
 | 5. Heading | Watch it turn 90 degrees each way | `rV`, `rA`, `rBr` (brake distance in degrees) |
 | 6. Square + heading | A drives a 600 mm square ending turned 90 degrees; the next A turns back in place to the starting heading (a square that does not finish is repeated) | Lookahead `targetR`, `targetT`, then the tolerances |
 | 7. Glide calibration | Needs about 1.5 m free; it drives, cuts the power and measures the coast | `glideDecelFwd`, `glideDecelStrafe` (only if you use the [predicted stop point](#predicted-stop-point)) |
-| 8. Self-check | Robot still; no movement | Battery, odometry alive, motor write caching, follower, subsystem order and rest-state sanity |
+| 8. Self-check | Robot still; no movement | Battery, odometry alive, motor write caching, KodiPursuit, subsystem order and rest-state sanity |
 | 9. Kalman velocity | Push or drive the robot and watch raw against filtered speed | `kalmanQ`, `kalmanR` (see [the Kalman filter](#the-kalman-velocity-filter)) |
 | 10. Tolerance check | A hops 400 mm forward and turns 45 degrees, the next A returns; the robot is measured once it has come to rest | `toleranceXY`, `toleranceR` |
 
-Every result is printed on the Driver Station telemetry, not in a log. Edit numbers **live** in KodiVisualizer under `KodiConfig` and run the same test again. After each run the tuner
+Every result is printed on the Driver Station telemetry. Edit numbers **live** in KodiVisualizer under `KodiConfig` and run the same test again. After each run the tuner
 tells you what to change, for example "Overshot by 120 mm: raise vBr or lower vV". Tests 3 to 6 and 10 also show
 **Final error**: how far from the target position and heading the last run ended, next to the current tolerances.
 
@@ -174,7 +203,7 @@ tells you what to change, for example "Overshot by 120 mm: raise vBr or lower vV
 
 **Every value starts at 0 on purpose.** Gearing, wheels and pulleys differ on every robot, so the library ships no
 numbers that could push your drivetrain harder than it should go. Until `vV`, `hV`, `rV`, their accelerations `vA`, `hA`, `rA`, `targetR`, `targetT`,
-`toleranceXY` and `toleranceR` are above 0 the follower refuses to drive: the path ends at once with the status
+`toleranceXY` and `toleranceR` are above 0 KodiPursuit refuses to drive: the path ends at once with the status
 `NOT_TUNED`, the wheels stay still, and the Driver Station says which values are missing. Set them in KodiVisualizer
 (`KodiConfig`) while you tune. Safe first values, to be raised one at a time: max powers (`vV hV rV`) 0.2, accelerations
 (`vA hA rA`) 0.5, brake distances 300 mm (30 degrees for `rBr`), `targetR` 250, `targetT` 2, tolerances 30 mm and
@@ -182,15 +211,15 @@ numbers that could push your drivetrain harder than it should go. Until `vV`, `h
 0.3 / 0.5 / 30 for rotation, but yours will differ.
 
 KodiVisualizer edits are lost when the app restarts. Type the final values once into `setConstants()` in your copy of
-`MyRobot`. `builder(...)` calls it, so your autonomous, TeleOp and tuner all get them:
+`MyRobot` (`KodiConfig.applyPursuitConstants` and `KodiConfig.applyTolerance` live inside the library, so you never copy their implementation). `builder(...)` calls `setConstants()`, so your autonomous, TeleOp and tuner all get them:
 
 ```java
 public static void setConstants() {
-    applyPursuitConstants(
+    KodiConfig.applyPursuitConstants(
             0.7, 1.0, 300,     // hV, hA, hBr   strafe:  max power, acceleration, brake distance (mm)
             0.7, 1.0, 300,     // vV, vA, vBr   forward
             0.3, 0.5, 30);     // rV, rA, rBr   rotation (brake distance in degrees)
-    applyTolerance(30, 3, 350, 1.5);   // toleranceXY (mm), toleranceR (deg), targetR (mm), targetT
+    KodiConfig.applyTolerance(30, 3, 350, 1.5);   // toleranceXY (mm), toleranceR (deg), targetR (mm), targetT
 }
 ```
 
@@ -260,9 +289,7 @@ public final class PursuitConstants {
         KodiConfig.kalmanR          = kalmanR;
         KodiConfig.glideDecelFwd    = glideDecelFwd;
         KodiConfig.glideDecelStrafe = glideDecelStrafe;
-        if (ticksPerMm > 0) {
-            KodiConfig.TICKS_PER_MM = ticksPerMm;
-        }
+        KodiConfig.setTicksPerMm(ticksPerMm); // ignores <= 0 automatically inside the library
     }
 }
 ```
@@ -275,7 +302,7 @@ public static void setConstants() {
 }
 ```
 
-> **Note during live tuning:** `KodiConfig` is already marked with `@Config` in KodiVisualizer, and the follower reads `KodiConfig` every 10 ms while a path runs. Because `MyRobot.builder(...)` calls `setConstants()` every time you press **Init**, `PursuitConstants.apply()` overwrites `KodiConfig` at the next init. While tuning live between runs without redeploying, either edit **`KodiConfig`** in the **Config** tab (and comment out `PursuitConstants.apply()` until you finish tuning) or edit **`PursuitConstants`** before pressing **Init**, then paste your final numbers into `PursuitConstants.java` so they survive robot restarts.
+> **Note during live tuning:** `KodiConfig` is already marked with `@Config` in KodiVisualizer, and KodiPursuit reads `KodiConfig` every 10 ms while a path runs. Because `MyRobot.builder(...)` calls `setConstants()` every time you press **Init**, `PursuitConstants.apply()` overwrites `KodiConfig` at the next init. While tuning live between runs without redeploying, edit **`KodiConfig`** in the **Config** tab or edit the numbers inside **`PursuitConstants`** before building, so they survive robot restarts.
 
 | Name | Meaning |
 |---|---|
@@ -305,14 +332,14 @@ public class MyFirstAuto extends LinearOpMode {
             }
 
             if (opModeIsActive()) {
-                bot.follower
-                        .goTo(600, 0)            // queue: go to x = 600 mm, y = 0, keep the heading
-                        .goTo(600, 600, 90)      // queue: then to (600, 600) and finish facing 90 degrees
+                bot.kodiPursuit
+                        .goTo(0, 1000)           // 1 meter forward, keep heading
+                        .goTo(0, 0, 90)          // return facing 90 degrees
                         .execute();              // start; returns at once, the robot drives from a timer
             }
 
-            while (opModeIsActive() && bot.follower.busy()) {
-                bot.update();                    // run the robot and print telemetry at 10 Hz; no sleep() or idle()
+            while (opModeIsActive() && bot.kodiPursuit.busy()) {
+                bot.update();                    // runs the robot & subsystems (telemetry opt-in, zero extra latency)
             }
         } finally {
             bot.shutdown();                      // always: mechanisms off, motors and timers stopped
@@ -321,10 +348,10 @@ public class MyFirstAuto extends LinearOpMode {
 }
 ```
 
-`goTo` only **queues** a point and returns the same follower, which is why calls chain; nothing moves until
+`goTo` only **queues** a point and returns the same `KodiPursuit`, which is why calls chain; nothing moves until
 `execute()`. `busy()` is true while the path runs. The next section explains every call in detail.
 
-**Worked when:** the robot drives the L and stops within the tolerance.
+**Worked when:** the robot drives and stops within the tolerance.
 
 ### Why try/finally
 
@@ -332,13 +359,12 @@ The library already stops the motors when you press Stop or the OpMode ends on a
 listens to the SDK). The `finally` makes sure `bot.shutdown()` also runs on every way out of your code, so your
 subsystems are switched off and shut down cleanly.
 
-## How `goTo` and the pursuit work
+## How `goTo` and KodiPursuit work
 
 A path has three phases, and each call belongs to exactly one of them.
 
-1. **Queue.** `goTo(...)` adds a waypoint to a list and returns the *same* follower, so
-   `follower.goTo(1, 2).goTo(3, 4)` is just `follower.goTo(1, 2); follower.goTo(3, 4);` on one line. Nothing moves yet.
-   A waypoint with a non-finite x or y (NaN or infinity) is ignored.
+1. **Queue.** `goTo(...)` adds a waypoint to a list and returns the *same* `KodiPursuit`, so
+   `kodiPursuit.goTo(1, 2).goTo(3, 4)` is just `kodiPursuit.goTo(1, 2); kodiPursuit.goTo(3, 4);` on one line.
 2. **Start.** `execute()` takes the whole list, **empties it** (so the next chain starts clean) and starts the run. It
    returns at once. If a path is already running, `execute()` does nothing and the points you queued are dropped:
    wait for `finished()` first, or call `kill()`.
@@ -358,21 +384,9 @@ settles. Angles are degrees, counter-clockwise positive, and positions are milli
 
 ### What the robot does every 10 ms
 
-```
-                       B  (target)
-                      /
-         lookahead F *      <- the point it actually steers toward
-                    /
-        P  ........*        <- the closest point on the line A to B
-           .      /
-           .    /
-    R  (robot) /                  d = how far R is from the line
-        \    /
-         \  /
-          A  (previous waypoint)
-```
+![KodiPursuit lookahead geometry](docs/lookahead.svg)
 
-- **Follow point F.** The robot R is projected onto the segment from the previous waypoint A to the target B,
+- **Lookahead point F.** The robot R is projected onto the segment from the previous waypoint A to the target B,
   giving P. F lies `targetR + targetT * d` further along the segment, where `d` is the distance from R to the line. Far
   from the line the lookahead is longer, which pulls the robot back faster. Within `targetR` of B (or when F would
   pass B) it steers at B itself.
@@ -381,37 +395,36 @@ settles. Angles are degrees, counter-clockwise positive, and positions are milli
 - **Safety.** The path ends and the motors stop on a per-waypoint `timeoutSec`, if the localization is lost or
   unhealthy, on `kill()`, or at once as `NOT_TUNED` when a value that must be above 0 is still 0 (Step 5).
 
-### Asking the follower what it is doing
+### Asking KodiPursuit what it is doing
 
-| Call | Answers | Blocks? |
-|---|---|---|
-| `busy()` | Is a path running right now? | no |
-| `finished()` | The opposite of `busy()`: nothing is running (done, stopped, timed out, or never started) | no |
-| `nearTarget(radiusMm)` | Is the robot **about to stop** within `radiusMm` of the path's **last** waypoint? | no |
-| `status()` | `IDLE`, `RUNNING`, `FINISHED`, `TIMED_OUT`, `LOCALIZATION_LOST`, `KILLED` or `NOT_TUNED` | no |
-| `waypointIndex()` | Which waypoint it is chasing (-1 before the first run) | no |
-| `kill()` | Stops the path and the robot now | briefly |
-| `shutdown()` | `kill()` plus stops the odometry timer; `robot.shutdown()` calls it for you | briefly |
+| Call | Returns | Answers | Blocks? |
+|---|---|---|---|
+| `busy()` | `boolean` | Is a path running right now? | no |
+| `finished()` | `boolean` | Opposite of `busy()`: nothing is running (done, stopped, timed out, or never started) | no |
+| `nearTarget(radiusMm)` | `boolean` | Is the robot **about to stop** within `radiusMm` of the path's **last** waypoint? | no |
+| `status()` | `PathStatus` | `IDLE`, `RUNNING`, `FINISHED`, `TIMED_OUT`, `LOCALIZATION_LOST`, `KILLED` or `NOT_TUNED` | no |
+| `waypointIndex()` | `int` | Which waypoint it is chasing (`-1` before the first run) | no |
+| `kill()` | `void` | Stops the path and the robot now | briefly |
+| `shutdown()` | `void` | `kill()` plus stops the odometry timer; `robot.shutdown()` calls it for you | briefly |
 
-`nearTarget` looks at the [predicted stop point](#predicted-stop-point) (where the robot would coast to if the power
-were cut now) rather than at where the robot is this instant, so it turns true a little *before* arrival. That is
-what lets a mechanism start early. It is false before any path was started, and with the glide settings at 0 it simply
-means "currently within the radius". `robot.near(x, y, r)` (or `bot.near` in the template) is the same idea for any
-point you name, not only the end of the path. A typical use:
+`nearTarget(radiusMm)` returns a **`boolean`** (`true` once the [predicted stop point](#predicted-stop-point) is within
+`radiusMm` of the last waypoint, `false` before any path starts). With the glide settings at 0 it simply means
+"currently within the radius". `robot.near(x, y, r)` (exposed as `bot.near(x, y, r)` in `MyRobot`, also returning a
+**`boolean`**) is the same check for any point you name, useful for starting subsystems early:
 
 ```java
-bot.follower.goTo(400, 0).goTo(900, 500, 90).execute();
+bot.kodiPursuit.goTo(400, 0).goTo(900, 500, 90).execute();
 
-while (opModeIsActive() && bot.follower.busy()) {
+while (opModeIsActive() && bot.kodiPursuit.busy()) {
     bot.update();
-    if (bot.follower.nearTarget(200)) bot.intake.collect();     // start the intake while still gliding in
+    if (bot.kodiPursuit.nearTarget(200)) bot.intake.collect();  // start the intake while still gliding in
 }
 // here status() tells you why it ended: FINISHED is the good one
 ```
 
 ## Choosing coordinates and tolerances
 
-**Coordinates.** The spot and direction the robot has when it is built is (0, 0, 0). From there +X is right, +Y is
+**Coordinates.** The spot and direction the robot has when it is built is `(0, 0, 0)`. From there `+X` is right, `+Y` is
 forward, and headings are degrees counter-clockwise. Measure every point from that starting pose. `.startPose(...)`, or
 the five-argument `new MyRobot(hardwareMap, telemetry, x, y, heading)`, only places the robot on the KodiVisualizer field;
 it does not change the coordinates you drive to.
@@ -436,14 +449,14 @@ public static class AutoPoints {
 
 ## Step 7: Try the sample auto
 
-Driving is only half of an autonomous. The follower runs from its own timer; your mechanisms (intake, lift, claw)
+Driving is only half of an autonomous. KodiPursuit runs from its own timer; your mechanisms (intake, lift, claw)
 run from your OpMode loop, one `update()` per loop. The repo has a complete working example, written with a plain
 `switch`, so you can watch it move before you write anything. Everything that is only setup lives in separate classes,
 so the OpMode shows just the steps:
 
 | File (in `templates/`) | What it is |
 |---|---|
-| `MyRobot` | **All the setup in one place**: the constants objects (Step 3), the subsystems, init screen, 10 Hz telemetry, `near()`, `shutdown()` |
+| `MyRobot` | **All the setup in one place**: constants objects (Step 3), subsystems, init screen, telemetry-free `update()`, `near()`, `shutdown()` |
 | `RobotConfig` | The names, directions and powers of your mechanisms (Step 8) |
 | `Intake` | A one-motor intake: `collect()`, `eject()`, `stop()` |
 | `AutoTemplate` | The auto: a `switch (step)`, one `case` per step (works for both robots) |
@@ -466,17 +479,17 @@ public void runOpMode() {
         }
 
         Step step = Step.GO_TO_PICKUP;
-        if (opModeIsActive()) bot.follower.goTo(600, 600, 90).execute();
+        if (opModeIsActive()) bot.kodiPursuit.goTo(600, 600, 90).execute();
 
         while (opModeIsActive() && step != Step.DONE) {
             bot.update();
 
-            if (bot.follower.status() == PathStatus.NOT_TUNED) continue;
+            if (bot.kodiPursuit.status() == PathStatus.NOT_TUNED) continue;
 
             switch (step) {
                 case GO_TO_PICKUP:
                     if (bot.near(600, 600, 150)) bot.intake.collect();
-                    if (bot.follower.finished()) {
+                    if (bot.kodiPursuit.finished()) {
                         timer.reset();
                         step = Step.WAIT_FOR_PIECE;
                     }
@@ -485,13 +498,13 @@ public void runOpMode() {
                 case WAIT_FOR_PIECE:
                     if (timer.seconds() > 1.5) {
                         bot.intake.stop();
-                        bot.follower.goTo(0, 1200, 0).execute();
+                        bot.kodiPursuit.goTo(0, 1200, 0).execute();
                         step = Step.GO_TO_SCORE;
                     }
                     break;
 
                 case GO_TO_SCORE:
-                    if (bot.follower.finished()) {
+                    if (bot.kodiPursuit.finished()) {
                         bot.intake.eject();
                         timer.reset();
                         step = Step.RELEASE;
@@ -518,11 +531,11 @@ public void runOpMode() {
 While the status is `NOT_TUNED` the `switch` is skipped, so no step runs without driving. Each `case` is one step: it says what to do while the step lasts and changes `step` when it is done. To change the
 auto, change the numbers or add a step (a new name in the `Step` enum and a new `case`). **Waiting is a timer**
 (`ElapsedTime`), never `sleep()`: a sleeping OpMode cannot keep the robot, the telemetry or the stop button going.
-`bot.near(x, y, radius)` is true once the robot is *about to stop* near a point (it uses the
-[predicted stop point](#predicted-stop-point)), so a mechanism can start before the robot arrives.
+`bot.near(x, y, radius)` returns a **`boolean`** that turns `true` once the robot is *about to stop* near a point (it
+uses the [predicted stop point](#predicted-stop-point)), so a mechanism can start before the robot arrives.
 
-What you should see: the robot drives to (600, 600) and turns to face 90 degrees; the intake starts while it is still
-gliding in; 1.5 s later the robot drives to (0, 1200), and the intake spits out for 0.8 s. **Until the pursuit values
+What you should see: the robot drives to `(600, 600)` and turns to face 90 degrees; the intake starts while it is still
+gliding in; 1.5 s later the robot drives to `(0, 1200)`, and the intake spits out for 0.8 s. **Until the pursuit values
 are set above 0 it does not drive at all** and the Driver Station shows `NOT TUNED: set ... above 0`: see
 [Step 5](#step-5-save-your-numbers).
 
@@ -538,7 +551,7 @@ are set above 0 it does not drive at all** and the Driver Station shows `NOT TUN
 | Right stick X | Turns (right = clockwise) |
 | Right bumper | Intake collects while held |
 | Left bumper | Intake ejects while held |
-| A, sticks at rest | Drives by itself back to (0, 0) facing 0 |
+| A, sticks at rest | Drives by itself back to `(0, 0)` facing `0` |
 | Any stick while it drives itself | Cancels the path and gives you the robot back |
 
 Stick values under 0.1 count as 0. The drive back to the start needs tuned pursuit values (Step 5); manual driving does
@@ -630,13 +643,12 @@ public final class Intake extends KodiSubsystem {
 
 From the OpMode you only call `intake.collect()`, `intake.eject()` or `intake.stop()`. The `KodiMotor` skips a hub write
 when the power did not really change, and scales it when the battery sags. A wrong name in `RobotConfig` is listed on the
-Driver Station instead of crashing. To make a lift, copy the file, rename it, and change the names and powers. Then add
-it in your `MyRobot` class:
+Driver Station instead of crashing. Don't forget to add your subsystem in your `MyRobot` class:
 
 ```java
 intake = new Intake(robot);
-lift = new Lift(robot);
-robot.add(lift, intake);
+exampleSubsystem = new ExampleSubsystem(robot);
+robot.add(exampleSubsystem, intake);
 ```
 
 Because the powers are `public static` and not `final` and carry `@Config`, you can change them from
@@ -662,11 +674,11 @@ power-budget step, then `writeActuators`. A beginner only needs `compute` (decid
 line). Add `readSensors` when you have a sensor to read. Nothing is allocated during a loop, and a subsystem that
 throws is recorded while the rest keep running.
 
-## Step 9: Telemetry at 10 Hz
+## Step 9: Telemetry at 10 Hz (opt-in)
 
-Driver Station telemetry is slow and allocates, so the library sends it at most 10 times a second. `bot.update()`
-already prints the robot's lines and the intake's in that 100 ms frame. To add your own lines to the **same** frame, pass
-them to `update`:
+Driver Station telemetry is slow and allocates, so `bot.update()` skips telemetry completely to keep Control Hub loop
+latency low. When you want 10 Hz telemetry (during testing or debugging), call `bot.updateWithTelemetry()` or pass a
+`Runnable` to `bot.update(myLines)`:
 
 ```java
 Runnable myLines = () -> {                       // make it once, before the loop
@@ -675,15 +687,16 @@ Runnable myLines = () -> {                       // make it once, before the loo
     bot.robot.addPose("Predicted stop", bot.robot.predictedPose().x,
             bot.robot.predictedPose().y, bot.robot.predictedPose().theta);
     bot.robot.addBoolean("Ready", true);
-    bot.robot.addData("Intake", bot.intake.getPower());                 // any object (this one builds a string)
+    bot.robot.addData("Intake", bot.intake.getPower());
 };
 
 while (opModeIsActive()) {
-    bot.update(myLines);                         // runs myLines only when a frame is due
+    bot.update(myLines);                         // runs myLines only when a 100 ms frame is due
 }
 ```
 
-Inside, `update` asks `robot.telemetryDue()`, prints, runs your lines and calls `robot.sendTelemetry()`.
+Inside, `update(myLines)` asks `robot.telemetryDue()`, prints the robot and intake lines, runs your lines, and calls
+`robot.sendTelemetry()`.
 
 How it works:
 
@@ -693,25 +706,27 @@ How it works:
 - **Numbers print like `printf`.** `addDouble("x", 1.5, 3)` shows `1.500`; `-0.0004` with 3 decimals shows `0.000`.
   A bad number shows as a word instead of throwing: `NaN`, `Inf`, `-Inf`, or `OVR` for one too large to print.
   Poses print as `(120.5, -30.0, 90.0 deg)` (millimetres and degrees).
-- **No garbage.** The lines are written into 32 buffers made once at the start, so a frame creates no new objects
-  (that is why `addData` with an object is the one call that does allocate). A 33rd line is ignored, not an error.
-- **`robot.printTelemetry()` goes through the same window.** Without `MyRobot`, call it and your `add...` lines between `telemetryDue()` and `sendTelemetry()`.
-  If you would rather use ordinary `telemetry.addData(...)` calls, finish the loop with `robot.flushTelemetry()`
-  instead of `telemetry.update()`: it sends the frame when the window is open and clears the lines when it is not.
-- **During init** `robot.initLoop()` uses the same gate and returns at once between frames, so the init loop is just `while (opModeInInit())`.
+- **No garbage.** The lines are written into 32 buffers made once at the start, so a frame creates no new objects. A
+  33rd line is ignored, not an error.
+- **`robot.printTelemetry()` goes through the same window.** Without `MyRobot`, call it and your `add...` lines between
+  `telemetryDue()` and `sendTelemetry()`. If you would rather use ordinary `telemetry.addData(...)` calls, finish the
+  loop with `robot.flushTelemetry()` instead of `telemetry.update()`: it sends the frame when the window is open and
+  clears the lines when it is not.
+- **During init** `robot.initLoop()` uses the same gate and returns at once between frames, so the init loop is just
+  `while (opModeInInit())`.
 - **Tested without a robot.** The gate counts frames sent and loops skipped, and its tests use a virtual clock.
 
 ## Predicted stop point
 
 Every localization (Pinpoint and two-wheel) also gives you a **filtered velocity** and a **predicted stop point**:
 where the robot will coast to if the power were cut now. It is for autos: start a mechanism a little early so it is
-ready exactly when the robot arrives. `bot.near(...)` in the sample auto uses it.
+ready exactly when the robot arrives. `bot.near(...)` (returns `boolean`) in the sample auto uses it.
 
 `robot.motion()` is one consistent snapshot (pose, raw and filtered velocity in mm/s, predicted stop);
 `robot.predictedPose()` and `robot.speed()` are shortcuts. Forward and sideways deceleration differ, so there are
 live settings in KodiVisualizer (`KodiConfig`): `kalmanQ`, `kalmanR` (the [Kalman filter](#the-kalman-velocity-filter)), `glideDecelFwd`
 (about 2000 mm/s^2) and `glideDecelStrafe` (about 3000 mm/s^2); at 0 the predicted stop point is simply the current pose.
-Tuner test 7 tells you the deceleration values for your robot. The follower itself does not use the prediction, so
+Tuner test 7 tells you the deceleration values for your robot. KodiPursuit itself does not use the prediction, so
 tuning it never changes how paths are driven.
 
 ### The Kalman velocity filter
@@ -724,20 +739,20 @@ both are above 0**; otherwise the raw velocity is used. Good first values are Q 
 lags behind real pushes, raise R if it is still jumpy. Tuner test 9 prints raw and filtered speed side by side so you can
 see the effect live. It filters velocity only, never the pose, so paths are driven exactly as before.
 
-## KodiVisualizer (optional)
+## KodiVisualizer (Recommended)
 
 If you add [KodiVisualizer](https://github.com/Naimad213/KodiVisualiser) to your robot app, KodiPursuit feeds it by
 itself: `robot.update()` sends the robot's pose from the start (millimetres and degrees), its raw and filtered speed and
 the path status about 40 times a second, and lets the app edit your `@Config` values.
 It shows `KodiConfig` and `RobotConfig` in its Config tab. Tell it where the robot starts on the field with one optional
-line in the builder, `.startPose(xMm, yMm, headingDegrees)` (it only places the robot on that field, the odometry still starts at 0). Without the visualiser installed nothing happens.
+line in the builder, `.startPose(xMm, yMm, headingDegrees)` (it only places the robot on that field, the odometry still starts at 0).
 
 ## What it protects you from
 
 - Wrong hardware name, null telemetry, missing localization: collected into one readable list instead of a crash.
 - `brakeDist = 0` or NaN from KodiVisualizer, NaN poses, vertical path segments: handled (see the unit tests).
-- A stuck robot: the per-waypoint timeout stops it; `follower.status()` says why.
-- A dead odometry thread or a lost Pinpoint: the follower stops the motors.
+- A stuck robot: the per-waypoint timeout stops it; `kodiPursuit.status()` says why.
+- A dead odometry thread or a lost Pinpoint: KodiPursuit stops the motors.
 - Redundant hub writes and battery droop: motors go through `CachedMotor` + `PowerBudgeter`.
 - A mechanism left spinning: `robot.shutdown()` ticks the scheduler once more so each
   subsystem writes its current state (`MyRobot.shutdown()` sets your mechanisms to off first), then forces every motor
@@ -760,7 +775,7 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)` (it only places the 
 | Pose X and Y swapped, or forward is X | Pinpoint axes | `.forwardIsX(true)` (default) or `.forwardIsX(false)` on `PinpointConstants` |
 | Heading goes the wrong way (two wheels) | Control Hub orientation | Fix the logo / USB directions in `.hubOrientation(...)` |
 | Distance counts backwards | Encoder direction | `.encoderDirections(...)` on the `TwoWheelConstants` |
-| Pose drifts while turning in place | Pod offsets | Measure them and set `.forwardPodX(...)` / `.strafePodY(...)` / `.podOffsets(...)` |
+| Pose drifts while turning in place | Pod offsets | Measure them and set `.forwardPodX(...)` / `.strafePodY(...)` for Option A (Pinpoint) or `.podOffsets(...)` for Option B (two wheels) |
 | Overshoots the target | Brake distance too short | Raise `vBr` / `hBr` / `rBr`, or lower `vV` |
 | Cuts corners too much | Lookahead too long | Lower `targetR` |
 | `NOT TUNED: set ...` and the robot will not move | Pursuit values are still 0 | Set the listed values above 0 in KodiVisualizer (`KodiConfig`) or `MyRobot.setConstants()`, see Step 5 |
@@ -776,18 +791,11 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)` (it only places the 
   `toleranceXY` and every `goTo(x, y)` coordinate by 10. `TICKS_TO_CM_GOBILDA` is now `TICKS_PER_MM` (19.894 for
   the goBILDA 4-bar pod). `execute()` now clears the queued points, so the next chain starts fresh.
 - **`velocityFilter` became the Kalman filter** (`kalmanQ`, `kalmanR`; both 0 = no filtering). `MotionMath.lowPass` is gone.
-- **Pursuit values and `TICKS_PER_MM` now default to 0** and an untuned follower ends in `NOT_TUNED` instead of
+- **Pursuit values and `TICKS_PER_MM` now default to 0** and an untuned KodiPursuit ends in `NOT_TUNED` instead of
   driving. Type your tuned numbers into `MyRobot.setConstants()` (Step 5).
-- **Templates:** `MyRobot` (the constants), `RobotConfig`, `Intake`, `AutoTemplate`, `TeleOpTemplate` and
-  `TunerTemplate` replace the Pinpoint/TwoWheel-specific templates, `SampleIntakeSubsystem` and `examples/`.
-- **`MyRobot.createRobot(...)` is gone:** use `new MyRobot(hardwareMap, telemetry)`.
-- **Constants objects:** declare `DriveConstants` and `PinpointConstants` / `TwoWheelConstants` once and pass them to
-  `.drive(...)` and `.localizer(...)`; the long builder form still works.
-- **No more `sleep()`.** The follower and the odometry run from timers (`ScheduledExecutorService`), `robot.update()` and
-  `robot.initLoop()` pace themselves, and your OpMode loops need no `idle()` (the SDK's `opModeIsActive()` already yields once per loop). Tuner self-check waits are timers too.
-- **New:** KodiVisualizer is fed automatically when it is installed, `RobotConfig` powers are editable at run time, `follower.busy()` and `follower.nearTarget(radiusMm)`, an emergency stop in the tuner (START), and
-  `robot.emergencyStop()`. The robot now also shuts itself down when the SDK reports that the OpMode ended.
-
+- **`follower` renamed to `kodiPursuit`:** `robot.kodiPursuit()` and `bot.kodiPursuit` replace `robot.follower()` and `bot.follower`.
+- **`bot.update()` is now telemetry-free** by default to keep Control Hub latency low; use `bot.updateWithTelemetry()` or `bot.update(myLines)` when you want 10 Hz telemetry.
+- **New:** KodiVisualizer is fed automatically when it is installed, and `RobotConfig` powers are editable at run time.
 
 ## Dev
 
@@ -803,15 +811,15 @@ The JVM tests need no robot and run with the Gradle command above. What they cov
 
 - `PursuitControllerTest` drives a simulated mecanum robot through whole paths (squares, a final heading, timeouts,
   glitches, sign conventions) with a fake clock; use it to check any change to the controller.
-- `KodiPathingTest` runs the real follower timer against a fake drive and a fake position: an `Error` thrown by the
+- `KodiPathingTest` runs the real KodiPursuit timer against a fake drive and a fake position: an `Error` thrown by the
   drive, `kill()` while driving, `execute()` called twice, `shutdown()` called twice, and the timer thread ending by
   itself once a path is over.
 - `KodiRobotSafetyTest` checks `emergencyStop()` and `shutdown()` without hardware.
 - `SchedulerTest`, `TelemetryCompactTest`, `IntakeTest` and `KFTest` run the scheduler, the 10 Hz telemetry gate, the
   sample intake and the Kalman filter, including checks that nothing is allocated while they run (these skip
   themselves on a JVM that cannot measure allocation).
-- `MyRobotConstantsTest` checks that the constants in `templates/MyRobot` are filled in, and that the builder reports
-  incomplete constants (a missing drive motor name, a missing Control Hub orientation) as readable problems on a safe
+- `MyRobotConstantsTest` checks that `KodiConfig.applyPursuitConstants`, `applyTolerance`, `setTicksPerMm`, and
+  `templates/MyRobot` work cleanly, and that the builder reports incomplete constants as readable problems on a safe
   robot instead of throwing.
 - The maths, the tuning advice and the localization diagnosis each have their own small test class.
 
@@ -827,3 +835,9 @@ tuner test 8 (self-check). The examples you copy are in `templates/`. The origin
 - **goBILDA** for the Pinpoint odometry computer; the library uses the driver that ships with the FTC SDK.
 - The write-cached motors, battery power budgeting, hub management, telemetry gate, scheduler and Kalman filter come
   from UrsacheMihai from FTC TEAM KODIKAS ROBOTICS #24032.
+
+## Contact
+
+* **EMAIL:** contact@kodikas.site
+* **INSTAGRAM:** [team_kodikas](https://tinyurl.com/55vpc3be)
+* **FACEBOOK:** [Kodikas Robotics](https://www.facebook.com/kodikas.robotics/)

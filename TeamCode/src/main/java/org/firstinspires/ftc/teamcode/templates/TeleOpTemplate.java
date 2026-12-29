@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 /*
  * MOD LOG
  * - 2026-12-28 | 30f90b0 | test | TeleOpTemplate/runOpMode/deadzone (L22-L70): new beginner field-centric TeleOp template with auto-cancel and intake.
+ * - 2026-12-29 | pre-release | pre-release | runOpMode: use bot.kodiPursuit.
  */
 
 /**
@@ -27,7 +28,7 @@ public class TeleOpTemplate extends LinearOpMode {
     @Override
     public void runOpMode() {
         MyRobot bot = new MyRobot(hardwareMap, telemetry);
-        Runnable extraTelemetry = () -> bot.robot.addBoolean("Auto driving", bot.follower.busy());
+        Runnable extraTelemetry = () -> bot.robot.addBoolean("Auto driving", bot.kodiPursuit.busy());
         try {
             while (opModeInInit()) {
                 bot.initLoop();
@@ -41,10 +42,10 @@ public class TeleOpTemplate extends LinearOpMode {
                 boolean sticksMoved = x != 0 || y != 0 || turn != 0;
                 boolean aPressed = gamepad1.a;
 
-                if (sticksMoved && bot.follower.busy()) {
-                    bot.follower.kill();
-                } else if (aPressed && !aWasPressed && !gamepad1.start && !sticksMoved && !bot.follower.busy()) {
-                    bot.follower.goTo(0, 0, 0).execute();
+                if (sticksMoved && bot.kodiPursuit.busy()) {
+                    bot.kodiPursuit.kill();
+                } else if (aPressed && !aWasPressed && !gamepad1.start && !sticksMoved && !bot.kodiPursuit.busy()) {
+                    bot.kodiPursuit.goTo(0, 0, 0).execute();
                 }
                 aWasPressed = aPressed;
                 bot.robot.driveFieldCentric(x, y, turn);

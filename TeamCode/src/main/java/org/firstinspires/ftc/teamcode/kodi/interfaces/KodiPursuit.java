@@ -3,10 +3,15 @@ package org.firstinspires.ftc.teamcode.kodi.interfaces;
 import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
 import org.firstinspires.ftc.teamcode.kodi.wrappers.KodiRobot;
 
+/*
+ * MOD LOG
+ * - 2026-12-29 | pre-release | pre-release | Javadoc: use KodiPursuit naming.
+ */
+
 /**
- * The path follower. {@code goTo(x, y)} queues a waypoint in millimetres and keeps the heading target;
+ * The Pure Pursuit path controller. {@code goTo(x, y)} queues a waypoint in millimetres and keeps the heading target;
  * {@code goTo(x, y, theta)} also sets an end heading in degrees (counter-clockwise positive); non-finite values are
- * ignored. Each call returns the same follower, which is why calls chain. {@code execute()} takes the queue (emptying it
+ * ignored. Each call returns the same KodiPursuit, which is why calls chain. {@code execute()} takes the queue (emptying it
  * so the next chain starts fresh) and drives it from a timer, returning at once. It is a class (not an interface) so that the {@code KodiRobot} can hand it to you while its working parts stay hidden.
  * {@code finished()} is true when no path runs, {@code busy()} is its opposite, {@code nearTarget(r)} is true when the robot is
  * about to stop within r mm of the path's last waypoint, {@code status()} says how the last one ended, {@code waypointIndex()} is

@@ -20,10 +20,12 @@ import org.junit.Test;
  */
 public class MyRobotConstantsTest {
     private final PursuitParams saved = new PursuitParams();
+    private double savedTicksPerMm;
 
     @Before
     public void saveConfig() {
         KodiConfig.fill(saved);
+        savedTicksPerMm = KodiConfig.TICKS_PER_MM;
     }
 
     @After
@@ -31,6 +33,7 @@ public class MyRobotConstantsTest {
         KodiConfig.setPursuitConstants(saved.hV, saved.hA, saved.hBr, saved.vV, saved.vA, saved.vBr,
                 saved.rV, saved.rA, saved.rBr);
         KodiConfig.setTolerance(saved.toleranceXY, saved.toleranceR, saved.targetR, saved.targetT);
+        KodiConfig.TICKS_PER_MM = savedTicksPerMm;
     }
 
     private static double[] config() {
@@ -48,17 +51,31 @@ public class MyRobotConstantsTest {
     @Test
     public void typedPursuitNumbersAreAppliedInOrder() {
         presetConfig();
-        MyRobot.applyPursuitConstants(21, 22, 23, 24, 25, 26, 27, 28, 29);
-        MyRobot.applyTolerance(30, 31, 32, 33);
+        KodiConfig.applyPursuitConstants(21, 22, 23, 24, 25, 26, 27, 28, 29);
+        KodiConfig.applyTolerance(30, 31, 32, 33);
         assertArrayEquals(new double[]{21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33}, config(), 0);
     }
 
     @Test
     public void zerosLeaveTheLiveValuesAlone() {
         presetConfig();
-        MyRobot.applyPursuitConstants(0, 22, 0, 0, 0, 26, 0, 0, 0);
-        MyRobot.applyTolerance(0, 31, 0, 33);
+        KodiConfig.applyPursuitConstants(0, 22, 0, 0, 0, 26, 0, 0, 0);
+        KodiConfig.applyTolerance(0, 31, 0, 33);
         assertArrayEquals(new double[]{1, 22, 3, 4, 5, 26, 7, 8, 9, 10, 31, 12, 33}, config(), 0);
+    }
+
+    @Test
+    public void setTicksPerMmAppliesPositiveFiniteAndIgnoresInvalidValues() {
+        KodiConfig.TICKS_PER_MM = 12.5;
+        KodiConfig.setTicksPerMm(19.894);
+        assertEquals(19.894, KodiConfig.TICKS_PER_MM, 0);
+
+        KodiConfig.setTicksPerMm(0);
+        KodiConfig.setTicksPerMm(-5.0);
+        KodiConfig.setTicksPerMm(Double.NaN);
+        KodiConfig.setTicksPerMm(Double.POSITIVE_INFINITY);
+        KodiConfig.setTicksPerMm(Double.NEGATIVE_INFINITY);
+        assertEquals(19.894, KodiConfig.TICKS_PER_MM, 0);
     }
 
     @Test

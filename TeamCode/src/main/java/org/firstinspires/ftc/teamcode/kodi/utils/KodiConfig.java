@@ -2,6 +2,11 @@ package org.firstinspires.ftc.teamcode.kodi.utils;
 
 import com.kodivisualizer.Config;
 
+/*
+ * MOD LOG
+ * - 2026-12-29 | pre-release | pre-release | applyPursuitConstants/applyTolerance/setTicksPerMm/typedOr: add nonzero-typed config helpers and guarded ticks-per-mm setter.
+ */
+
 /**
  * Live-tunable constants shown in KodiVisualizer. Units: millimetres, degrees, seconds. {@code TICKS_PER_MM} is the
  * two-wheel encoder scale and, like every value here, starts at 0 until the team sets it (goBILDA 4-bar pod 19.894;
@@ -50,6 +55,29 @@ public class KodiConfig {
         toleranceR = new_toleranceR;
         targetR = new_targetR;
         targetT = new_targetT;
+    }
+
+    public static void applyPursuitConstants(double hV, double hA, double hBr,
+                                             double vV, double vA, double vBr,
+                                             double rV, double rA, double rBr) {
+        setPursuitConstants(
+                typedOr(hV, KodiConfig.hV), typedOr(hA, KodiConfig.hA), typedOr(hBr, KodiConfig.hBr),
+                typedOr(vV, KodiConfig.vV), typedOr(vA, KodiConfig.vA), typedOr(vBr, KodiConfig.vBr),
+                typedOr(rV, KodiConfig.rV), typedOr(rA, KodiConfig.rA), typedOr(rBr, KodiConfig.rBr));
+    }
+
+    public static void applyTolerance(double toleranceXY, double toleranceR, double targetR, double targetT) {
+        setTolerance(
+                typedOr(toleranceXY, KodiConfig.toleranceXY), typedOr(toleranceR, KodiConfig.toleranceR),
+                typedOr(targetR, KodiConfig.targetR), typedOr(targetT, KodiConfig.targetT));
+    }
+
+    public static void setTicksPerMm(double ticksPerMm) {
+        if (Double.isFinite(ticksPerMm) && ticksPerMm > 0) TICKS_PER_MM = ticksPerMm;
+    }
+
+    private static double typedOr(double typed, double current) {
+        return typed != 0 ? typed : current;
     }
 
     public static PursuitParams fill(PursuitParams out) {

@@ -7,6 +7,11 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
 
+/*
+ * MOD LOG
+ * - 2026-12-29 | pre-release | pre-release | runOpMode: use bot.kodiPursuit.
+ */
+
 /**
  * A beginner autonomous for either robot (Pinpoint or two dead wheels + IMU; the choice is the {@code .localizer(...)} line in {@link MyRobot}).
  * The whole autonomous is the {@code switch (step)} in the loop: each {@code case} is one step, says what to do while it
@@ -32,17 +37,17 @@ public class AutoTemplate extends LinearOpMode {
             }
 
             Step step = Step.GO_TO_PICKUP;
-            if (opModeIsActive()) bot.follower.goTo(600, 600, 90).execute();
+            if (opModeIsActive()) bot.kodiPursuit.goTo(600, 600, 90).execute();
 
             while (opModeIsActive() && step != Step.DONE) {
                 bot.update();
 
-                if (bot.follower.status() == PathStatus.NOT_TUNED) continue;
+                if (bot.kodiPursuit.status() == PathStatus.NOT_TUNED) continue;
 
                 switch (step) {
                     case GO_TO_PICKUP:
                         if (bot.near(600, 600, 150)) bot.intake.collect();
-                        if (bot.follower.finished()) {
+                        if (bot.kodiPursuit.finished()) {
                             timer.reset();
                             step = Step.WAIT_FOR_PIECE;
                         }
@@ -51,13 +56,13 @@ public class AutoTemplate extends LinearOpMode {
                     case WAIT_FOR_PIECE:
                         if (timer.seconds() > 1.5) {
                             bot.intake.stop();
-                            bot.follower.goTo(0, 1200, 0).execute();
+                            bot.kodiPursuit.goTo(0, 1200, 0).execute();
                             step = Step.GO_TO_SCORE;
                         }
                         break;
 
                     case GO_TO_SCORE:
-                        if (bot.follower.finished()) {
+                        if (bot.kodiPursuit.finished()) {
                             bot.intake.eject();
                             timer.reset();
                             step = Step.RELEASE;

@@ -17,10 +17,15 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import java.util.ArrayList;
 import java.util.List;
 
+/*
+ * MOD LOG
+ * - 2026-12-29 | pre-release | pre-release | Javadoc: use KodiPursuit naming.
+ */
+
 /**
  * Fluent builder: describe your hardware, call {@link #build()}. Nothing throws while you describe it; every missing
  * device or bad argument is collected and reported together by {@link #build()} (as a {@link KodiConfigException}), or
- * shown on telemetry when {@link #lenient()} is used, in which case it returns a follower that does nothing. Units:
+ * shown on telemetry when {@link #lenient()} is used, in which case it returns a KodiPursuit that does nothing. Units:
  * millimetres and degrees. Order matters in two places: {@code imuName} before {@code with2WheelIMU}, and
  * {@code withBudgeter} before {@code withMecanumMotors}. {@code with2WheelIMU} takes the two encoder names and the hub
  * orientation (optionally encoder directions), {@code podOffsets} gives the pods' position relative to the centre of
