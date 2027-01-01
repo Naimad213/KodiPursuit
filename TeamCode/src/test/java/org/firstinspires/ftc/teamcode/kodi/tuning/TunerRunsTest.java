@@ -10,7 +10,9 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.kodi.interfaces.KodiPursuit;
+import org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner.GlideTune;
 import org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner.KalmanTune;
+import org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner.LineTune;
 import org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner.SquareTest;
 import org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner.ToleranceAdvice;
 import org.firstinspires.ftc.teamcode.kodi.tuning.KodiTuner.ToleranceTest;
@@ -33,15 +35,22 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/*
+ * MOD LOG
+ * - 2027-01-01 | repeatable-tests | test | TunerRunsTest: square same path each A, line farther end + turn first, tolerance new start, glide order, restart hint.
+ * - 2027-01-01 | bughunt-fixes | test | TunerRunsTest: tolerance keep start after bad return, square 90 turn overshoot judged.
+ */
+
 /**
- * Checks what the square and tolerance tuning tests queue on KodiPursuit, when the square moves on to its next run,
- * and the tolerance advice.
+ * Checks what the square, line and tolerance tuning tests queue on KodiPursuit when A is pressed again, the glide run
+ * order, the restart hint after lost localization, and the tolerance advice.
  */
 public class TunerRunsTest {
     private static final class RecordingPursuit extends KodiPursuit {
         final List<String> calls = new ArrayList<>();
         boolean finished = true;
         PathStatus status = PathStatus.FINISHED;
+        int waypoint = -1;
 
         @Override public KodiPursuit goTo(double x, double y) {
             calls.add(Math.round(x) + "," + Math.round(y));
@@ -68,7 +77,7 @@ public class TunerRunsTest {
 
         @Override public PathStatus status() { return status; }
 
-        @Override public int waypointIndex() { return -1; }
+        @Override public int waypointIndex() { return waypoint; }
 
         @Override public void kill() { }
 
@@ -77,6 +86,9 @@ public class TunerRunsTest {
 
     private static final class StubLocalization extends KodiLocalizationHardware {
         MotionState current = MotionState.still(new Point(0, 0, 0));
+        boolean healthy = true;
+
+        @Override public boolean isHealthy() { return healthy; }
 
         @Override public Point getLocAsPoint() { return current.pose; }
 
@@ -115,39 +127,171 @@ public class TunerRunsTest {
 
     private final RecordingPursuit kodiPursuit = new RecordingPursuit();
 
-    @Test
-    public void theSquareHasFourLegsAndTheNextRunOnlyTurnsBack() {
-        SquareTest square = new SquareTest();
-        double[] target = square.queue(kodiPursuit, new Point(0, 0, 0), 0);
-        assertEquals("[0,600, 600,600, 600,0, 0,0,90]", kodiPursuit.calls.toString());
-        assertArrayEquals(new double[]{0, 0, 90}, target, 1e-9);
-        assertEquals(TuningAdvice.Kind.PATH, square.kind());
+    private static final String SQUARE = "[0,0,0, 0,600, 600,600, 600,0, 0,0,90, 0,0,0, execute]";
 
-        kodiPursuit.calls.clear();
-        target = square.queue(kodiPursuit, new Point(0, 0, 90), 1);
-        assertEquals("[0,0,0]", kodiPursuit.calls.toString());
-        assertArrayEquals(new double[]{0, 0, 0}, target, 1e-9);
-        assertEquals(TuningAdvice.Kind.HEADING, square.kind());
+    private static void press(KodiTuner.TunerTest test, KodiRobot robot, Telemetry tel) {
+        Gamepad gp = new Gamepad();
+        test.loop(robot, gp, tel);
+        gp.a = true;
+        test.loop(robot, gp, tel);
+        gp.a = false;
+        test.loop(robot, gp, tel);
     }
 
     @Test
-    public void theSquareMovesOnOnlyAfterAFinishedRun() {
-        SquareTest square = new SquareTest();
-        for (PathStatus status : PathStatus.values()) {
-            assertEquals(status.name(), status == PathStatus.FINISHED ? 3 : 2, square.nextRun(2, status));
+    public void everySquarePressQueuesTheSamePathFromHomeEvenAfterAFailedRun() throws Exception {
+        PursuitParams saved = KodiConfig.fill(new PursuitParams());
+        try {
+            KodiConfig.setPursuitConstants(0.5, 1.0, 200, 0.5, 1.0, 200, 0.3, 0.5, 30);
+            KodiConfig.setTolerance(20, 4, 300, 1.5);
+            StubLocalization loc = new StubLocalization();
+            KodiRobot robot = robotWith(kodiPursuit, loc);
+            List<String> lines = new ArrayList<>();
+            Telemetry tel = recordingTelemetry(lines);
+            SquareTest square = new SquareTest();
+            square.start(robot);
+
+            press(square, robot, tel);
+            assertEquals(SQUARE, kodiPursuit.calls.toString());
+            assertEquals(TuningAdvice.Kind.PATH, square.kind());
+
+            loc.current = MotionState.still(new Point(3, -4, 1));
+            kodiPursuit.calls.clear();
+            kodiPursuit.status = PathStatus.TIMED_OUT;
+            press(square, robot, tel);
+            assertEquals(SQUARE, kodiPursuit.calls.toString());
+
+            loc.current = MotionState.still(new Point(300, 600, 40));
+            kodiPursuit.calls.clear();
+            kodiPursuit.status = PathStatus.FINISHED;
+            press(square, robot, tel);
+            assertEquals(SQUARE, kodiPursuit.calls.toString());
+
+            square.stop(robot);
+            square.start(robot);
+            kodiPursuit.calls.clear();
+            press(square, robot, tel);
+            assertTrue(kodiPursuit.calls.toString(), kodiPursuit.calls.toString().startsWith("[300,600,0, 300,1200,"));
+        } finally {
+            KodiConfig.setPursuitConstants(saved.hV, saved.hA, saved.hBr, saved.vV, saved.vA, saved.vBr,
+                    saved.rV, saved.rA, saved.rBr);
+            KodiConfig.setTolerance(saved.toleranceXY, saved.toleranceR, saved.targetR, saved.targetT);
         }
     }
 
     @Test
-    public void theToleranceHopGoesOutAndBackToTheFirstStart() {
-        ToleranceTest hop = new ToleranceTest();
-        double[] out = hop.queue(kodiPursuit, new Point(100, 200, 350), 0);
-        double[] back = hop.queue(kodiPursuit, new Point(130, 590, 40), 1);
-        double[] again = hop.queue(kodiPursuit, new Point(90, 210, 0), 2);
-        assertEquals("[100,600,35, 100,200,350, 100,600,35]", kodiPursuit.calls.toString());
-        assertArrayEquals(new double[]{100, 600, 35}, out, 1e-9);
-        assertArrayEquals(new double[]{100, 200, 350}, back, 1e-9);
-        assertArrayEquals(out, again, 1e-9);
+    public void lostLocalizationAsksForARestartOnlyWhenUnhealthy() throws Exception {
+        PursuitParams saved = KodiConfig.fill(new PursuitParams());
+        try {
+            KodiConfig.setPursuitConstants(0.5, 1.0, 200, 0.5, 1.0, 200, 0.3, 0.5, 30);
+            KodiConfig.setTolerance(20, 4, 300, 1.5);
+            for (boolean healthy : new boolean[]{true, false}) {
+                StubLocalization loc = new StubLocalization();
+                loc.healthy = healthy;
+                kodiPursuit.status = PathStatus.LOCALIZATION_LOST;
+                KodiRobot robot = robotWith(kodiPursuit, loc);
+                List<String> lines = new ArrayList<>();
+                SquareTest square = new SquareTest();
+                square.start(robot);
+                press(square, robot, recordingTelemetry(lines));
+                assertEquals(lines.toString(), !healthy,
+                        lines.stream().anyMatch(l -> l.contains("restart the OpMode")));
+            }
+        } finally {
+            KodiConfig.setPursuitConstants(saved.hV, saved.hA, saved.hBr, saved.vV, saved.vA, saved.vBr,
+                    saved.rV, saved.rA, saved.rBr);
+            KodiConfig.setTolerance(saved.toleranceXY, saved.toleranceR, saved.targetR, saved.targetT);
+        }
+    }
+
+    @Test
+    public void theLineDrivesToTheFartherEndAfterARunThatStoppedMidway() {
+        LineTune forward = new LineTune(TuningAdvice.Kind.FORWARD);
+        double[] out = forward.queue(kodiPursuit, new Point(100, 200, 0), 0);
+        double[] fromNearFarEnd = forward.queue(kodiPursuit, new Point(110, 900, 2), 1);
+        double[] fromNearOrigin = forward.queue(kodiPursuit, new Point(100, 500, 358), 2);
+        assertEquals("[100,1200,0, 100,200,0, 100,1200,0]", kodiPursuit.calls.toString());
+        assertArrayEquals(new double[]{100, 1200, 0}, out, 1e-9);
+        assertArrayEquals(new double[]{100, 200, 0}, fromNearFarEnd, 1e-9);
+        assertArrayEquals(out, fromNearOrigin, 1e-9);
+    }
+
+    @Test
+    public void theStrafeLineTurnsToZeroFirstWhenTheHeadingIsOff() {
+        LineTune strafe = new LineTune(TuningAdvice.Kind.STRAFE);
+        double[] target = strafe.queue(kodiPursuit, new Point(50, 60, 90), 0);
+        assertEquals("[50,60,0, 1050,60,0]", kodiPursuit.calls.toString());
+        assertArrayEquals(new double[]{1050, 60, 0}, target, 1e-9);
+    }
+
+    @Test
+    public void theGlideRunsComeBackBeforeSwitchingAxis() {
+        StringBuilder order = new StringBuilder();
+        for (int run = 0; run < 5; run++) {
+            order.append(GlideTune.strafe(run) ? 'S' : 'F').append(GlideTune.sign(run) > 0 ? '+' : '-').append(' ');
+        }
+        assertEquals("F+ F- S+ S- F+ ", order.toString());
+    }
+
+    private String hop(ToleranceTest test, KodiRobot robot, double x, double y, PathStatus status) {
+        ((StubLocalization) robot.localization()).current = MotionState.still(new Point(x, y, 0));
+        kodiPursuit.calls.clear();
+        kodiPursuit.status = status;
+        press(test, robot, recordingTelemetry(new ArrayList<>()));
+        return kodiPursuit.calls.get(0);
+    }
+
+    @Test
+    public void theToleranceHopKeepsItsStartUntilAReturnFinishes() throws Exception {
+        PursuitParams saved = KodiConfig.fill(new PursuitParams());
+        try {
+            KodiConfig.setPursuitConstants(0.5, 1.0, 200, 0.5, 1.0, 200, 0.3, 0.5, 30);
+            KodiConfig.setTolerance(20, 4, 300, 1.5);
+            KodiRobot robot = robotWith(kodiPursuit, new StubLocalization());
+            ToleranceTest test = new ToleranceTest();
+            test.start(robot);
+            assertEquals("0,400,45", hop(test, robot, 0, 0, PathStatus.FINISHED));
+            assertEquals("0,0,0", hop(test, robot, 0, 400, PathStatus.TIMED_OUT));
+            assertEquals("0,400,45", hop(test, robot, 0, 200, PathStatus.TIMED_OUT));
+            assertEquals("0,0,0", hop(test, robot, 0, 300, PathStatus.FINISHED));
+            assertEquals("900,450,45", hop(test, robot, 900, 50, PathStatus.LOCALIZATION_LOST));
+            assertEquals("900,50,0", hop(test, robot, 900, 250, PathStatus.FINISHED));
+        } finally {
+            KodiConfig.setPursuitConstants(saved.hV, saved.hA, saved.hBr, saved.vV, saved.vA, saved.vBr,
+                    saved.rV, saved.rA, saved.rBr);
+            KodiConfig.setTolerance(saved.toleranceXY, saved.toleranceR, saved.targetR, saved.targetT);
+        }
+    }
+
+    @Test
+    public void theSquareJudgesTheOvershootOfItsNinetyDegreeTurn() throws Exception {
+        PursuitParams saved = KodiConfig.fill(new PursuitParams());
+        try {
+            KodiConfig.setPursuitConstants(0.5, 1.0, 200, 0.5, 1.0, 200, 0.3, 0.5, 30);
+            KodiConfig.setTolerance(20, 4, 300, 1.5);
+            StubLocalization loc = new StubLocalization();
+            KodiRobot robot = robotWith(kodiPursuit, loc);
+            List<String> lines = new ArrayList<>();
+            Telemetry tel = recordingTelemetry(lines);
+            SquareTest square = new SquareTest();
+            square.start(robot);
+            kodiPursuit.finished = false;
+            press(square, robot, tel);
+            kodiPursuit.waypoint = 4;
+            loc.current = MotionState.still(new Point(0, 0, 105));
+            square.loop(robot, new Gamepad(), tel);
+            kodiPursuit.waypoint = 5;
+            loc.current = MotionState.still(new Point(0, 0, 0));
+            kodiPursuit.finished = true;
+            lines.clear();
+            square.loop(robot, new Gamepad(), tel);
+            assertTrue(lines.toString(), lines.stream().anyMatch(l -> l.contains("turn overshoot 15.0 deg")));
+            assertTrue(lines.toString(), lines.stream().anyMatch(l -> l.contains("raise rBr")));
+        } finally {
+            KodiConfig.setPursuitConstants(saved.hV, saved.hA, saved.hBr, saved.vV, saved.vA, saved.vBr,
+                    saved.rV, saved.rA, saved.rBr);
+            KodiConfig.setTolerance(saved.toleranceXY, saved.toleranceR, saved.targetR, saved.targetT);
+        }
     }
 
     private static List<String> advise(PathStatus status, double xy, double heading, double settle, double total) {
@@ -212,7 +356,6 @@ public class TunerRunsTest {
                 pursuit.status = PathStatus.RUNNING;
                 StubLocalization loc = new StubLocalization();
                 Point p = new Point(0, 0, 0);
-                // Robot still moving fast and spinning fast; would fail atRest if checked.
                 loc.current = new MotionState(p, 500, 0, 90, 500, 0, p);
                 KodiRobot robot = robotWith(pursuit, loc);
 
@@ -262,7 +405,6 @@ public class TunerRunsTest {
             pursuit.status = PathStatus.RUNNING;
             StubLocalization loc = new StubLocalization();
             Point p = new Point(0, 400, 45);
-            // Zero translational speed, but still spinning faster than 5 deg/s.
             loc.current = new MotionState(p, 0, 0, 15.0, 0, 0, p);
             KodiRobot robot = robotWith(pursuit, loc);
 
@@ -282,7 +424,6 @@ public class TunerRunsTest {
             gp.a = true;
             test.loop(robot, gp, tel);
 
-            // Path finishes while still rotating above REST_DEG_S -> must stay in Settling.
             lines.clear();
             gp.a = false;
             pursuit.finished = true;
@@ -298,7 +439,6 @@ public class TunerRunsTest {
             assertFalse("must still wait while spinning: " + lines,
                     lines.stream().anyMatch(l -> l.startsWith("Last run:")));
 
-            // Angular velocity drops below 5 deg/s -> now at rest and finishes.
             loc.current = new MotionState(p, 0, 0, 2.0, 0, 0, p);
             assertTrue(test.atRest(robot, 0.5));
             lines.clear();

@@ -10,6 +10,7 @@ import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
 /*
  * MOD LOG
  * - 2026-12-29 | pre-release | pre-release | runOpMode: use bot.kodiPursuit.
+ * - 2027-01-01 | bughunt-fixes | test | runOpMode: drive not FINISHED -> stop intake, end auto.
  */
 
 /**
@@ -17,7 +18,8 @@ import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
  * The whole autonomous is the {@code switch (step)} in the loop: each {@code case} is one step, says what to do while it
  * lasts, and changes {@code step} when it is done. Units are millimetres and degrees; the robot starts at (0, 0) facing 0.
  * Step by step: drive to the pickup spot (the intake starts while the robot is still gliding in, thanks to {@code near}),
- * wait 1.5 s, drive to the scoring spot, spit the piece out for 0.8 s, stop. Copy this file into your own TeamCode,
+ * wait 1.5 s, drive to the scoring spot, spit the piece out for 0.8 s, stop. A drive that does not end in FINISHED
+ * (timed out, localization lost, killed) stops the intake and ends the autonomous. Copy this file into your own TeamCode,
  * delete {@code @Disabled}, change the numbers and the cases. All setup lives in {@link MyRobot}, and nothing here moves
  * until the pursuit values are set above 0: until then the steps wait and the Driver Station says which values are
  * missing. The loop is inside {@code try / finally}, so the robot is shut down even if something throws.
@@ -48,8 +50,13 @@ public class AutoTemplate extends LinearOpMode {
                     case GO_TO_PICKUP:
                         if (bot.near(600, 600, 150)) bot.intake.collect();
                         if (bot.kodiPursuit.finished()) {
-                            timer.reset();
-                            step = Step.WAIT_FOR_PIECE;
+                            if (bot.kodiPursuit.status() == PathStatus.FINISHED) {
+                                timer.reset();
+                                step = Step.WAIT_FOR_PIECE;
+                            } else {
+                                bot.intake.stop();
+                                step = Step.DONE;
+                            }
                         }
                         break;
 
@@ -63,9 +70,14 @@ public class AutoTemplate extends LinearOpMode {
 
                     case GO_TO_SCORE:
                         if (bot.kodiPursuit.finished()) {
-                            bot.intake.eject();
-                            timer.reset();
-                            step = Step.RELEASE;
+                            if (bot.kodiPursuit.status() == PathStatus.FINISHED) {
+                                bot.intake.eject();
+                                timer.reset();
+                                step = Step.RELEASE;
+                            } else {
+                                bot.intake.stop();
+                                step = Step.DONE;
+                            }
                         }
                         break;
 

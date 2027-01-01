@@ -184,17 +184,31 @@ START + A also binds a gamepad, so bind your gamepads during init, before pressi
 |---|---|---|
 | 1. Motor directions | Hold Y / B / X / A for each wheel (with no button held the sticks drive the robot); telemetry shows each drive motor's power and current in amps | Which motors need `reversed = true` in `DriveConstants`. Every wheel must spin forward. |
 | 2. Localization check | Push the robot forward, right and turn it by hand, press A after each | Whether X, Y and heading go the right way. It names the fix: `.forwardIsX(true)`, `.encoderDirections(...)` or the hub orientation. |
-| 3. Forward speed | Watch it drive 1000 mm and back | `vV` (max power), `vA` (acceleration), `vBr` (brake distance, mm) |
-| 4. Strafe speed | Same, sideways | `hV`, `hA`, `hBr` |
-| 5. Heading | Watch it turn 90 degrees each way | `rV`, `rA`, `rBr` (brake distance in degrees) |
-| 6. Square + heading | A drives a 600 mm square ending turned 90 degrees; the next A turns back in place to the starting heading (a square that does not finish is repeated) | Lookahead `targetR`, `targetT`, then the tolerances |
-| 7. Glide calibration | Needs about 1.5 m free; it drives, cuts the power and measures the coast | `glideDecelFwd`, `glideDecelStrafe` (only if you use the [predicted stop point](#predicted-stop-point)) |
+| 3. Forward speed | The first A fixes a 1000 mm line from where the robot is, going the way the robot faced at Init; each A drives to the end of that line farther from the robot | `vV` (max power), `vA` (acceleration), `vBr` (brake distance, mm) |
+| 4. Strafe speed | Same, with a line going to the right of that direction | `hV`, `hA`, `hBr` |
+| 5. Heading | A turns 90 degrees in place: left the first time, right the next, and so on | `rV`, `rA`, `rBr` (brake distance in degrees) |
+| 6. Square + heading | The first A saves the spot. Each A drives to it at heading 0, drives a 600 mm square (forward first, then right), turns to 90 degrees and turns back to 0, so the robot ends where it began | Lookahead `targetR`, `targetT`, then the tolerances; also warns if the 90 degree turn overshoots |
+| 7. Glide calibration | Needs about 1.5 m free; each A drives, cuts the power and measures the coast, in the order forward, backward, right, left, so the robot comes back near where it was | `glideDecelFwd`, `glideDecelStrafe` (only if you use the [predicted stop point](#predicted-stop-point)) |
 | 8. Self-check | Robot still; no movement | Battery, odometry alive, motor write caching, KodiPursuit, subsystem order and rest-state sanity |
 | 9. Kalman velocity | Push or drive the robot and watch raw against filtered speed | `kalmanQ`, `kalmanR` (see [the Kalman filter](#the-kalman-velocity-filter)) |
 | 10. Tolerance check | A hops 400 mm forward and turns 45 degrees, the next A returns; the robot is measured once it has come to rest | `toleranceXY`, `toleranceR` |
 
 Every result is printed on the Driver Station telemetry. Edit numbers **live** in KodiVisualizer under `KodiConfig` and run the same test again. After each run the tuner
-tells you what to change, for example "Overshot by 120 mm: raise vBr or lower vV". Tests 3 to 6 and 10 also show
+tells you what to change, for example "Overshot by 120 mm: raise vBr or lower vV".
+
+**Running a test again.** Just press **A** again inside the same test. You do not need to press BACK or carry the robot
+back by hand:
+
+- Tests 3 and 4 keep the line from the first A, so the runs alternate between its two ends. The robot drives at
+  heading 0 and turns back to it first if it is more than 5 degrees off.
+- Test 6 keeps the spot from the first A, and every run drives the same square from it.
+- Test 10 alternates between the hop out and the return. A new start is taken only after a return that ended
+  `FINISHED`; after a failed return the old start is kept.
+
+Pressing BACK makes tests 3, 4, 6 and 10 forget these places, so the next first A takes new ones. If a run ends because
+localization was lost and it does not come back, the tuner says so: press BACK, press STOP and restart the OpMode.
+
+Tests 3 to 6 and 10 also show
 **Final error**: how far from the target position and heading the last run ended, next to the current tolerances.
 
 **Worked when:** test 8 shows every line passing.
@@ -315,6 +329,16 @@ public static void setConstants() {
 | `timeoutSec` | A waypoint that takes longer than this stops the path (0 = never) |
 | `kalmanQ` `kalmanR` `glideDecelFwd` `glideDecelStrafe` | Only for the [predicted stop point](#predicted-stop-point) |
 
+### Check that the numbers hold
+
+Do this once you have constants that look stable:
+
+1. Type them into `setConstants()` and redeploy, because live edits are lost when the robot restarts.
+2. Run each driving test (3 to 7 and 10) at least 5 times with them. One good run can be luck: it may only work at the
+   battery level you have right now.
+3. When all the tests are done, swap in a fresh, fully charged battery and check the constants again with the same
+   tests. This keeps the values close to how the robot will behave in a real match.
+
 ## Step 6: Drive your first path
 
 Type your tuned numbers into `MyRobot.setConstants()` first (Step 5), then make this OpMode:
@@ -393,7 +417,8 @@ settles. Angles are degrees, counter-clockwise positive, and positions are milli
 - **Speed.** Forward, strafe and rotation each have their own profile: power ramps up at `*A` per second to at most
   `*V`, and inside the brake distance `*Br` (mm, degrees for rotation) it follows an arctan curve down to zero.
 - **Safety.** The path ends and the motors stop on a per-waypoint `timeoutSec`, if the localization is lost or
-  unhealthy, on `kill()`, or at once as `NOT_TUNED` when a value that must be above 0 is still 0 (Step 5).
+  unhealthy (a position older than about 250 ms counts, and the path ends `LOCALIZATION_LOST`), on `kill()`, or at
+  once as `NOT_TUNED` when a value that must be above 0 is still 0 (Step 5).
 
 ### Asking KodiPursuit what it is doing
 
@@ -490,8 +515,13 @@ public void runOpMode() {
                 case GO_TO_PICKUP:
                     if (bot.near(600, 600, 150)) bot.intake.collect();
                     if (bot.kodiPursuit.finished()) {
-                        timer.reset();
-                        step = Step.WAIT_FOR_PIECE;
+                        if (bot.kodiPursuit.status() == PathStatus.FINISHED) {
+                            timer.reset();
+                            step = Step.WAIT_FOR_PIECE;
+                        } else {
+                            bot.intake.stop();
+                            step = Step.DONE;
+                        }
                     }
                     break;
 
@@ -505,9 +535,14 @@ public void runOpMode() {
 
                 case GO_TO_SCORE:
                     if (bot.kodiPursuit.finished()) {
-                        bot.intake.eject();
-                        timer.reset();
-                        step = Step.RELEASE;
+                        if (bot.kodiPursuit.status() == PathStatus.FINISHED) {
+                            bot.intake.eject();
+                            timer.reset();
+                            step = Step.RELEASE;
+                        } else {
+                            bot.intake.stop();
+                            step = Step.DONE;
+                        }
                     }
                     break;
 
@@ -528,7 +563,9 @@ public void runOpMode() {
 }
 ```
 
-While the status is `NOT_TUNED` the `switch` is skipped, so no step runs without driving. Each `case` is one step: it says what to do while the step lasts and changes `step` when it is done. To change the
+While the status is `NOT_TUNED` the `switch` is skipped, so no step runs without driving. If a drive ends in anything
+other than `FINISHED` (timed out, localization lost or killed), the auto stops the intake and ends.
+Each `case` is one step: it says what to do while the step lasts and changes `step` when it is done. To change the
 auto, change the numbers or add a step (a new name in the `Step` enum and a new `case`). **Waiting is a timer**
 (`ElapsedTime`), never `sleep()`: a sleeping OpMode cannot keep the robot, the telemetry or the stop button going.
 `bot.near(x, y, radius)` returns a **`boolean`** that turns `true` once the robot is *about to stop* near a point (it
@@ -557,6 +594,28 @@ are set above 0 it does not drive at all** and the Driver Station shows `NOT TUN
 Stick values under 0.1 count as 0. The drive back to the start needs tuned pursuit values (Step 5); manual driving does
 not. In your own TeleOp, manual driving is `bot.robot.driveFieldCentric(x, y, turn)`; it does nothing while a path is
 running.
+
+### Testing the drive back to the start
+
+Check this before you rely on the A button in a match. Use tuned pursuit values and clear the floor, because the robot
+drives back without avoiding anything.
+
+1. Put the robot on the floor, mark its position and the direction it faces with tape, then press Init and play. That
+   spot is `(0, 0)` facing `0`.
+2. Drive to another position and heading, let go of the sticks and press A.
+3. Wait until `Auto driving` is false, then compare the robot with the mark, both position and direction.
+4. Repeat 5 times from that position, then do the same from several other positions and headings.
+
+If it misses, look at the `X`, `Y`, `Heading` and `Pathing` lines on the Driver Station first:
+
+| You see | What to adjust |
+|---|---|
+| The telemetry reads close to `0, 0, 0` but the robot is off the mark | The position reading is wrong, so pursuit values will not help. Run tuner test 2, then check the pod offsets, and `TICKS_PER_MM` with two wheels |
+| It drives past the start and stops, or swings back | Raise `vBr` / `hBr` (`rBr` for the heading), or lower `vV` / `hV` (`rV`) |
+| It ends `FINISHED` but not close enough | Lower `toleranceXY` / `toleranceR`, then check them with tuner test 10 |
+| It ends `TIMED_OUT` | Raise `timeoutSec`, or `toleranceXY` / `toleranceR` |
+
+Save the numbers you change in `setConstants()` (Step 5) and repeat the test.
 
 ## Step 8: Write your first subsystem and its priority
 
@@ -672,7 +731,8 @@ give the mechanism that must run first the lowest id. The id has no effect on po
 Each loop runs four stages in a fixed order, the same for every subsystem: `readSensors`, then `compute`, then the
 power-budget step, then `writeActuators`. A beginner only needs `compute` (decide the power) and `writeActuators` (one
 line). Add `readSensors` when you have a sensor to read. Nothing is allocated during a loop, and a subsystem that
-throws is recorded while the rest keep running.
+throws is recorded while the rest keep running. Recorded errors appear with the setup problems (on the Driver Station
+and in `robot.getProblems()`) as a count and the last error.
 
 ## Step 9: Telemetry at 10 Hz (opt-in)
 
@@ -780,6 +840,8 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)` (it only places the 
 | Cuts corners too much | Lookahead too long | Lower `targetR` |
 | `NOT TUNED: set ...` and the robot will not move | Pursuit values are still 0 | Set the listed values above 0 in KodiVisualizer (`KodiConfig`) or `MyRobot.setConstants()`, see Step 5 |
 | "TICKS_PER_MM is 0" (two wheels) | The encoder scale was never set | Set `KodiConfig.TICKS_PER_MM` for your wheels (Step 3, Option B) |
+| Path ends `LOCALIZATION_LOST` | The position could not be read, or no new position arrived for about 250 ms | Check the Pinpoint or encoder wiring and run tuner test 2; restart the OpMode if it does not come back |
+| `Subsystem errors: ...` on telemetry | One of your subsystems threw an error | Read the last error in the message and fix that subsystem |
 | Path ends `TIMED_OUT` | A waypoint took longer than `timeoutSec`, or the tolerance is too tight | Raise `timeoutSec` or `toleranceXY` |
 | `Subsystem id N is already used by ...` | Two subsystems share an id | Give each its own id from 1 to 15 (lower runs first) |
 | The tuner ended with `KodiTuner EMERGENCY STOP` | START was pressed (or START + A while binding a gamepad) | Bind gamepads during init, then re-run the OpMode |
@@ -795,6 +857,9 @@ line in the builder, `.startPose(xMm, yMm, headingDegrees)` (it only places the 
   driving. Type your tuned numbers into `MyRobot.setConstants()` (Step 5).
 - **`follower` renamed to `kodiPursuit`:** `robot.kodiPursuit()` and `bot.kodiPursuit` replace `robot.follower()` and `bot.follower`.
 - **`bot.update()` is now telemetry-free** by default to keep Control Hub latency low; use `bot.updateWithTelemetry()` or `bot.update(myLines)` when you want 10 Hz telemetry.
+- **A position older than about 250 ms now ends the path** as `LOCALIZATION_LOST`.
+- **The sample auto now ends** when a drive does not end in `FINISHED`. If you copied `AutoTemplate` earlier, make the
+  same change in your copy.
 - **New:** KodiVisualizer is fed automatically when it is installed, and `RobotConfig` powers are editable at run time.
 
 ## Dev

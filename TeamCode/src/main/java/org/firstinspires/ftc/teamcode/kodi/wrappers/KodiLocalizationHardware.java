@@ -33,6 +33,10 @@ import java.util.concurrent.atomic.AtomicLong;
 /*
  * MOD LOG
  * - 2026-12-28 | 30f90b0 | test | snap/printTelemetry (L311-L328): snap tiny pose and stop coords to 0.0, stop -0.0 prints.
+ * - 2027-01-01 | bughunt-fixes | test | isHealthy/publish: pose older 250 ms = unhealthy, come back when pose come back.
+ * - 2027-01-01 | bughunt-fixes | test | startOdometry task: sick tick still run preUpdate.
+ * - 2027-01-01 | bughunt-fixes | test | updateLocalization: TICKS_PER_MM bad after first pose -> throw.
+ * - 2027-01-01 | bughunt-fixes | test | printTelemetry: show reason before first pose.
  */
 
 /**
@@ -49,12 +53,13 @@ import java.util.concurrent.atomic.AtomicLong;
  * {@link MotionState} (pose, raw and Kalman-filtered velocity, predicted stop point) through a volatile reference, so
  * readers always see a consistent snapshot. It runs the pre-update hook first (the wrapper clears hub caches there),
  * publishes nothing while the sensor is still calibrating, and trips {@code isHealthy} after 25 consecutive failed
- * updates; {@code isReady} turns true with the first valid pose.
+ * updates (it is also false, until poses resume, while the last pose is older than 250 ms); {@code isReady} turns true with the first valid pose.
  */
 public class KodiLocalizationHardware implements KodiLocalization {
     public static final int MAX_CONSECUTIVE_FAILURES = 25;
     private static final long UPDATE_PERIOD_MS = 10;
     private static final int UNHEALTHY_TICK_DIVIDER = 10;
+    private static final long STALE_POSE_NS = 250_000_000L;
 
     private volatile DcMotorEx verticalEncoder, horizontalEncoder;
     private volatile boolean vReversed, hReversed;
@@ -68,6 +73,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
     private volatile boolean kill = false;
     private volatile boolean ready = false;
     private volatile boolean healthy = true;
+    private volatile long lastPublishNs;
     private volatile String lastProblem = "";
     private final AtomicLong updateCount = new AtomicLong();
     private volatile boolean pinpointForwardIsX = true;
@@ -175,6 +181,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
             double ticksPerMm = KodiConfig.TICKS_PER_MM;
             if (!(Double.isFinite(ticksPerMm) && ticksPerMm > 0)) {
                 lastProblem = "KodiConfig.TICKS_PER_MM is 0: set it in KodiVisualizer (goBILDA 4-bar pod 19.894)";
+                if (ready) throw new IllegalStateException(lastProblem);
                 return;
             }
             double heading = imu.getAbsoluteHeading();
@@ -236,6 +243,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
 
         motion = new MotionState(pose, rawVx, rawVy, omegaDeg, filtVx, filtVy,
                 new Point(glideOut[0], glideOut[1], pose.theta));
+        lastPublishNs = System.nanoTime();
         ready = true;
         updateCount.incrementAndGet();
     }
@@ -253,6 +261,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
         failures = 0;
         healthy = true;
         slowTicks = 0;
+        lastPublishNs = System.nanoTime();
         twoWheelPrimed = false;
         kalmanSeeded = false;
         velocity.reset();
@@ -265,7 +274,10 @@ public class KodiLocalizationHardware implements KodiLocalization {
         updateExecutor.setRemoveOnCancelPolicy(true);
         updateTask = updateExecutor.scheduleWithFixedDelay(() -> {
             if (kill) return;
-            if (!healthy && ++slowTicks < UNHEALTHY_TICK_DIVIDER) return;
+            if (!healthy && ++slowTicks < UNHEALTHY_TICK_DIVIDER) {
+                runPreUpdateQuietly();
+                return;
+            }
             slowTicks = 0;
             try {
                 updateLocalization();
@@ -275,6 +287,20 @@ public class KodiLocalizationHardware implements KodiLocalization {
                 if (e instanceof Error || ++failures >= MAX_CONSECUTIVE_FAILURES) healthy = false;
             }
         }, 0, UPDATE_PERIOD_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private void runPreUpdateQuietly() {
+        Runnable hook = preUpdate;
+        if (hook == null) return;
+        try {
+            hook.run();
+        } catch (Throwable e) {
+            lastProblem = e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+    }
+
+    private boolean stale() {
+        return ready && updateTask != null && System.nanoTime() - lastPublishNs > STALE_POSE_NS;
     }
 
     @Override
@@ -301,11 +327,11 @@ public class KodiLocalizationHardware implements KodiLocalization {
 
     @Override
     public boolean isHealthy() {
-        return healthy && !kill && (updateTask == null || !updateTask.isDone());
+        return healthy && !kill && (updateTask == null || !updateTask.isDone()) && !stale();
     }
 
     public String getLastProblem() {
-        return lastProblem;
+        return healthy && !kill && stale() ? "no new pose for over 250 ms" : lastProblem;
     }
 
     private static double snap(double v, int decimals) {
@@ -317,9 +343,10 @@ public class KodiLocalizationHardware implements KodiLocalization {
         MotionState m = motion;
         Point p = m.pose;
         String kind = pinpoint != null ? "Pinpoint" : (imu != null ? "2-wheel + IMU" : "NOT CONFIGURED");
-        telemetry.addData("Localization", kind
-                + (ready ? "" : " (waiting for first pose)")
-                + (healthy ? "" : " - FAULT: " + lastProblem));
+        String fault = "";
+        if (!healthy || (!kill && stale())) fault = " - FAULT: " + getLastProblem();
+        else if (!ready && !lastProblem.isEmpty()) fault = " - " + lastProblem;
+        telemetry.addData("Localization", kind + (ready ? "" : " (waiting for first pose)") + fault);
         telemetry.addData("X (mm)", "%.1f", snap(p.x, 1));
         telemetry.addData("Y (mm)", "%.1f", snap(p.y, 1));
         telemetry.addData("Heading (deg)", "%.1f", snap(p.theta, 1));

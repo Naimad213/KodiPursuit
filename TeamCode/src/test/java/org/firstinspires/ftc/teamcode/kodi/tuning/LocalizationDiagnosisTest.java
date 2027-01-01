@@ -6,6 +6,11 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+/*
+ * MOD LOG
+ * - 2027-01-01 | bughunt-fixes | test | pinpointDefaultFrameIsDetectedAndExplained: hint now forwardIsX(false).
+ */
+
 /**
  * Checks the push-by-hand localization diagnosis for forward, right and turning moves, including a heading that wraps
  * through zero.
@@ -23,7 +28,7 @@ public class LocalizationDiagnosisTest {
     public void pinpointDefaultFrameIsDetectedAndExplained() {
         LocalizationDiagnosis.Result r = LocalizationDiagnosis.forward(300, 5);
         assertFalse(r.ok);
-        assertTrue(r.message, r.message.contains("pinpointForwardIsX"));
+        assertTrue(r.message, r.message.contains(".forwardIsX(false) on pinpointConstants"));
     }
 
     @Test

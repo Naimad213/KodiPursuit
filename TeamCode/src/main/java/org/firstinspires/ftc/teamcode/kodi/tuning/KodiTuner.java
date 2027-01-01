@@ -37,23 +37,34 @@ import java.util.List;
  * - 2026-12-28 | uncommitted (verify-fix) | test | ToleranceTest.atRest (L515-L518): require abs(omega) < REST_DEG_S (5.0) plus speed < REST_MM_S.
  * - 2026-12-28 | uncommitted (verify-fix) | test | KalmanTune.loop (L745-L749): guard Double.isFinite on kalmanQ/R before BigDecimal.valueOf.
  * - 2026-12-29 | pre-release | pre-release | RunTest/SelfCheck: use r.kodiPursuit() and checkPursuit().
+ * - 2027-01-01 | repeatable-tests | test | SquareTest: one A = square, turn 90, turn back 0. home kept from first A, every run same path.
+ * - 2027-01-01 | repeatable-tests | test | LineTune: line fixed from first A, drive to farther end, heading 0, turn first if off.
+ * - 2027-01-01 | repeatable-tests | test | GlideTune: order fwd+ fwd- side+ side-, so robot come back.
+ * - 2027-01-01 | repeatable-tests | test | ToleranceTest: every out hop take new start.
+ * - 2027-01-01 | repeatable-tests | test | RunTest/GlideTune: localization lost -> say restart OpMode.
+ * - 2027-01-01 | bughunt-fixes | test | LocalizationDiagnosis/class doc: hint say forwardIsX(false) on pinpointConstants.
+ * - 2027-01-01 | bughunt-fixes | test | RESTART text: restart only if localization stay lost.
+ * - 2027-01-01 | bughunt-fixes | test | ToleranceTest: new start only after return FINISHED, so hop no creep.
+ * - 2027-01-01 | bughunt-fixes | test | SquareTest/PathMetrics: judge 90 turn overshoot (waypoint 4 on), say rBr.
  */
 
 /**
  * The whole on-robot tuning toolkit in one class: an OpMode that walks you through set-up, with every result shown on
  * the Driver Station telemetry (sent at most 10 times a second). Subclass it and implement {@code setup} to return your
  * {@link KodiRobot.Builder}; override {@code extraTests} to add your own {@link TunerTest}s. D-pad up/down chooses, A
- * starts a test, BACK returns to the menu. Tune values live in KodiVisualizer under KodiConfig. A wrong hardware name is
+ * starts a test, BACK returns to the menu. Every test can be run again with A, without moving the robot by hand: tests 3,
+ * 4 and 6 remember where the first run started (until the test is left) and drive to fixed places at heading 0. Tune values live in KodiVisualizer under KodiConfig. A wrong hardware name is
  * shown on screen instead of crashing. The tests, in tuning order: 1 motor directions, 2 localization check (push the
  * robot by hand), 3 forward speed, 4 strafe speed, 5 heading, 6 square plus heading, 7 glide calibration, 8 self-check
  * (no movement), 9 Kalman velocity (raw against filtered speed live, to set kalmanQ / kalmanR), 10 tolerance check (short
- * hop out and back, then waits for the robot to rest, to set toleranceXY / toleranceR). Tests 3 to 6 and 10 drive a path,
+ * hop out and back, then waits for the robot to rest, to set toleranceXY / toleranceR; its start is only taken again after
+ * a return that finished). Tests 3 to 6 and 10 drive a path,
  * measure it with {@link PathMetrics} (overshoot, sideways drift, heading overshoot, final error, time; mm, degrees,
  * seconds); tests 3 to 6 print {@link TuningAdvice} (plain-language "raise vBr"-style hints), test 10 prints
  * {@link ToleranceAdvice}, test 1 also shows the current of each drive motor; test 7 prints {@link GlideAdvice} (a hint about
  * glideDecelFwd or glideDecelStrafe once the coast was long enough to judge); test 2 is judged by
  * {@link LocalizationDiagnosis} (forward = +Y, right = +X, counter-clockwise = heading increases; a failing result names
- * the fix, for example {@code .pinpointForwardIsX(true)}). {@link TunerTest} is one menu entry: {@code start} runs once
+ * the fix, for example {@code .forwardIsX(false)} on pinpointConstants). {@link TunerTest} is one menu entry: {@code start} runs once
  * when chosen, {@code loop} runs every loop and returns true when the menu should come back, {@code stop} runs when it
  * ends or BACK is pressed. The five helper classes are pure logic with no FTC calls, so they are unit tested on a plain
  * JVM. START is the emergency stop in every test: it kills the path, zeroes every motor and ends the OpMode with an
@@ -306,6 +317,9 @@ public abstract class KodiTuner extends LinearOpMode {
         }
     }
 
+    private static final String RESTART = "Localization is lost. If it does not come back: press BACK, press STOP, "
+            + "then restart the OpMode.";
+
     abstract static class RunTest extends TunerTest {
         protected final PursuitParams params = new PursuitParams();
         private PathMetrics metrics;
@@ -320,7 +334,13 @@ public abstract class KodiTuner extends LinearOpMode {
 
         protected abstract TuningAdvice.Kind kind();
 
-        protected int nextRun(int run, PathStatus status) { return run + 1; }
+        protected PathMetrics measure(Point start, double[] target) {
+            return new PathMetrics(start, target[0], target[1], target[2]);
+        }
+
+        protected void forget() { }
+
+        protected void sample(PathMetrics m, Point pose, int waypoint) { }
 
         protected boolean atRest(KodiRobot r, double sinceFinishSec) { return true; }
 
@@ -336,6 +356,7 @@ public abstract class KodiTuner extends LinearOpMode {
             outcome = null;
             advice.clear();
             run = 0;
+            forget();
         }
 
         @Override public void start(KodiRobot r) { reset(); prevA = true; }
@@ -354,9 +375,9 @@ public abstract class KodiTuner extends LinearOpMode {
                 if (!missing.isEmpty()) {
                     t.addLine("NOT TUNED: " + missing + " are 0. Set them above 0 in KodiVisualizer (KodiConfig); "
                             + "try 0.2 for the max powers, and a small distance such as 300 for targetR.");
-                } else if (a) {
+                } else if (a && p.isFinite()) {
                     target = queue(f, p, run);
-                    metrics = new PathMetrics(p, target[0], target[1], target[2]);
+                    metrics = measure(p, target);
                     f.execute();
                     t0 = KodiPID.systemSeconds();
                     running = true;
@@ -366,6 +387,7 @@ public abstract class KodiTuner extends LinearOpMode {
             } else {
                 double sec = KodiPID.systemSeconds() - t0;
                 metrics.record(p, sec);
+                sample(metrics, p, f.waypointIndex());
                 if (outcome == null) {
                     t.addData("Running", "wp %d  %.1f s", f.waypointIndex(), sec);
                     showRunning(t, sec);
@@ -381,7 +403,7 @@ public abstract class KodiTuner extends LinearOpMode {
                     settleSec = sec - finishSec;
                     KodiConfig.fill(params);
                     advice = advise(outcome, metrics, target, settleSec, sec);
-                    run = nextRun(run, outcome);
+                    run++;
                 }
             }
             if (!advice.isEmpty()) {
@@ -397,6 +419,7 @@ public abstract class KodiTuner extends LinearOpMode {
                 if (settleSec >= 0.05) end += String.format("  settled in %.1f s", settleSec);
                 t.addData("Final error", end);
                 for (String s : advice) t.addLine("-> " + s);
+                if (outcome == PathStatus.LOCALIZATION_LOST && !r.localization().isHealthy()) t.addLine(RESTART);
             }
             return false;
         }
@@ -408,7 +431,10 @@ public abstract class KodiTuner extends LinearOpMode {
     }
 
     static final class LineTune extends RunTest {
+        private static final double LENGTH_MM = 1000, HEADING_OFF_DEG = 5;
+
         private final TuningAdvice.Kind kind;
+        private Point origin;
 
         LineTune(TuningAdvice.Kind kind) { this.kind = kind; }
 
@@ -418,18 +444,27 @@ public abstract class KodiTuner extends LinearOpMode {
         }
 
         @Override public String instructions() {
-            return "Drives 1000 mm and back each run. Tune " + (kind == TuningAdvice.Kind.FORWARD ? "vV/vA/vBr" : "hV/hA/hBr")
+            return "The first A fixes a 1000 mm line from here, " + (kind == TuningAdvice.Kind.FORWARD
+                    ? "along field +Y (forward at heading 0)" : "along field +X (right at heading 0)")
+                    + ". Each A drives to the end farther from the robot, at heading 0. Tune "
+                    + (kind == TuningAdvice.Kind.FORWARD ? "vV/vA/vBr" : "hV/hA/hBr")
                     + " in KodiVisualizer. Start with a low max speed, raise it until it overshoots, then raise the brake distance.";
         }
 
         @Override protected TuningAdvice.Kind kind() { return kind; }
 
+        @Override protected void forget() { origin = null; }
+
         @Override protected double[] queue(KodiPursuit f, Point s, int run) {
-            double d = (run % 2 == 0 ? 1 : -1) * 1000;
-            double tx = kind == TuningAdvice.Kind.STRAFE ? s.x + d : s.x;
-            double ty = kind == TuningAdvice.Kind.FORWARD ? s.y + d : s.y;
-            f.goTo(tx, ty, s.theta);
-            return new double[]{tx, ty, Double.NaN};
+            if (origin == null) origin = s;
+            double farX = origin.x + (kind == TuningAdvice.Kind.STRAFE ? LENGTH_MM : 0);
+            double farY = origin.y + (kind == TuningAdvice.Kind.FORWARD ? LENGTH_MM : 0);
+            boolean out = Math.hypot(farX - s.x, farY - s.y) >= Math.hypot(origin.x - s.x, origin.y - s.y);
+            double tx = out ? farX : origin.x;
+            double ty = out ? farY : origin.y;
+            if (Math.abs(MathUtil.angleDiffDeg(0, s.theta)) > HEADING_OFF_DEG) f.goTo(s.x, s.y, 0);
+            f.goTo(tx, ty, 0);
+            return new double[]{tx, ty, 0};
         }
     }
 
@@ -450,38 +485,51 @@ public abstract class KodiTuner extends LinearOpMode {
     }
 
     static final class SquareTest extends RunTest {
-        private boolean turningBack;
-        private double startHeading;
+        private static final double SIDE_MM = 600, TURN_DEG = 90;
+        private static final int TURN_WAYPOINT = 4;
+
+        private Point home;
 
         @Override public String name() { return "6. Square + heading (targetR targetT)"; }
 
         @Override public String instructions() {
-            return "First A drives a 600 mm square and finishes turned 90 degrees; the next A turns back in place to the "
-                    + "starting heading. A square that does not finish is repeated. Corners cut too wide: lower targetR. "
-                    + "Wobble on the legs: raise targetR or lower targetT.";
+            return "The first A saves the start. Each A goes there at heading 0, drives a 600 mm square, turns to 90 degrees "
+                    + "and turns back to 0. Corners cut too wide: lower targetR. Wobble on the legs: raise targetR or lower "
+                    + "targetT. The turn overshoot is that of the 90 degree turn.";
         }
 
-        @Override protected TuningAdvice.Kind kind() {
-            return turningBack ? TuningAdvice.Kind.HEADING : TuningAdvice.Kind.PATH;
+        @Override protected TuningAdvice.Kind kind() { return TuningAdvice.Kind.PATH; }
+
+        @Override protected void forget() { home = null; }
+
+        @Override protected void sample(PathMetrics m, Point pose, int waypoint) {
+            if (waypoint >= TURN_WAYPOINT) m.recordTurnOvershoot(pose, TURN_DEG);
         }
 
-        @Override protected int nextRun(int run, PathStatus status) {
-            return status == PathStatus.FINISHED ? run + 1 : run;
+        @Override protected List<String> advise(PathStatus status, PathMetrics m, double[] target, double settleSec,
+                                                double totalSec) {
+            List<String> out = super.advise(status, m, target, settleSec, totalSec);
+            if (status == PathStatus.FINISHED && m.getMaxHeadingOvershootDeg() > Math.max(2 * params.toleranceR, 5)) {
+                out.add(String.format("Overshot the 90 degree turn by %.1f deg: raise rBr or lower rV.",
+                        m.getMaxHeadingOvershootDeg()));
+            }
+            return out;
+        }
+
+        @Override protected PathMetrics measure(Point start, double[] target) {
+            return new PathMetrics(new Point(target[0], target[1], target[2]), target[0], target[1], target[2]);
         }
 
         @Override protected double[] queue(KodiPursuit f, Point s, int run) {
-            turningBack = run % 2 == 1;
-            if (turningBack) {
-                f.goTo(s.x, s.y, startHeading);
-                return new double[]{s.x, s.y, startHeading};
-            }
-            startHeading = s.theta;
-            double th = MathUtil.normalizeDeg360(s.theta + 90);
-            f.goTo(s.x, s.y + 600)
-                    .goTo(s.x + 600, s.y + 600)
-                    .goTo(s.x + 600, s.y)
-                    .goTo(s.x, s.y, th);
-            return new double[]{s.x, s.y, th};
+            if (home == null) home = s;
+            double x = home.x, y = home.y;
+            f.goTo(x, y, 0)
+                    .goTo(x, y + SIDE_MM)
+                    .goTo(x + SIDE_MM, y + SIDE_MM)
+                    .goTo(x + SIDE_MM, y)
+                    .goTo(x, y, TURN_DEG)
+                    .goTo(x, y, 0);
+            return new double[]{x, y, 0};
         }
     }
 
@@ -490,23 +538,26 @@ public abstract class KodiTuner extends LinearOpMode {
                 MAX_SETTLE_SEC = 3.0, HINT_SEC = 2.5;
 
         private double originX, originY, originHeading;
+        private PathStatus lastEnded;
 
         @Override public String name() { return "10. Tolerance check (toleranceXY toleranceR)"; }
 
         @Override public String instructions() {
-            return "A hops 400 mm along field +Y and turns 45 degrees, the next A returns to where it started. After "
-                    + "the path ends the robot is measured once it has come to rest.";
+            return "A hops 400 mm along field +Y and turns 45 degrees, the next A returns. The start is taken on the first A "
+                    + "and again after a return that finished; a failed return keeps it. After the path ends the robot is measured once it has come to rest.";
         }
 
         @Override protected TuningAdvice.Kind kind() { return TuningAdvice.Kind.PATH; }
 
+        @Override protected void forget() { lastEnded = null; }
+
         @Override protected double[] queue(KodiPursuit f, Point s, int run) {
-            if (run == 0) {
+            boolean out = run % 2 == 0;
+            if (run == 0 || (out && lastEnded == PathStatus.FINISHED)) {
                 originX = s.x;
                 originY = s.y;
                 originHeading = s.theta;
             }
-            boolean out = run % 2 == 0;
             double y = out ? originY + HOP_MM : originY;
             double th = out ? MathUtil.normalizeDeg360(originHeading + TURN_DEG) : originHeading;
             f.goTo(originX, y, th);
@@ -526,6 +577,7 @@ public abstract class KodiTuner extends LinearOpMode {
 
         @Override protected List<String> advise(PathStatus status, PathMetrics m, double[] target, double settleSec,
                                                 double totalSec) {
+            lastEnded = status;
             return ToleranceAdvice.advise(status, m.getFinalErrorMm(target[0], target[1]),
                     m.getFinalHeadingErrorDeg(target[2]), settleSec, totalSec, params.toleranceXY, params.toleranceR);
         }
@@ -544,15 +596,15 @@ public abstract class KodiTuner extends LinearOpMode {
         private int run;
         private double t0, cutSpeed, predictedAlong, cutX, cutY, cutHeading;
 
-        private boolean strafe() { return run % 2 == 1; }
+        static boolean strafe(int run) { return run / 2 % 2 == 1; }
 
-        private double sign() { return (run / 2) % 2 == 0 ? 1 : -1; }
+        static double sign(int run) { return run % 2 == 0 ? 1 : -1; }
 
         @Override public String name() { return "7. Glide calibration"; }
 
         @Override public String instructions() {
             return "Needs about 1.5 m of free space. A = drive for 0.6 s at half power, cut the power and measure "
-                    + "how far it coasts. Runs go forward, sideways, backwards, sideways. The hint tells you what to "
+                    + "how far it coasts. Runs go forward, backward, right, left, so the robot comes back. The hint tells you what to "
                     + "set glideDecelFwd / glideDecelStrafe to in KodiVisualizer.";
         }
 
@@ -569,11 +621,11 @@ public abstract class KodiTuner extends LinearOpMode {
             prevA = g.a;
             MotionState m = r.motion();
             double now = KodiPID.systemSeconds();
-            int axis = strafe() ? 0 : 1;
+            int axis = strafe(run) ? 0 : 1;
 
             switch (phase) {
                 case WAIT:
-                    t.addLine("Next run: " + (strafe() ? "sideways " : "forward ") + (sign() > 0 ? "(+)" : "(-)")
+                    t.addLine("Next run: " + (strafe(run) ? "sideways " : "forward ") + (sign(run) > 0 ? "(+)" : "(-)")
                             + ". Clear the space, then press A.");
                     if (a) {
                         advice.clear();
@@ -587,10 +639,11 @@ public abstract class KodiTuner extends LinearOpMode {
                         r.drive().stop();
                         advice = new ArrayList<>();
                         advice.add("Localization fault: " + r.localization().getLastProblem());
+                        advice.add(RESTART);
                         phase = Phase.WAIT;
                         break;
                     }
-                    r.drive().driveRobotCentric(strafe() ? sign() * POWER : 0, strafe() ? 0 : sign() * POWER, 0);
+                    r.drive().driveRobotCentric(strafe(run) ? sign(run) * POWER : 0, strafe(run) ? 0 : sign(run) * POWER, 0);
                     t.addData("Driving", "raw %.0f  filtered %.0f mm/s", Math.hypot(m.vx, m.vy), Math.hypot(m.fvx, m.fvy));
                     if (now - t0 >= DRIVE_SEC) {
                         PursuitMath.fieldToRobot(m.fvx, m.fvy, m.pose.theta, rb);
@@ -612,9 +665,9 @@ public abstract class KodiTuner extends LinearOpMode {
                     if ((m.speed() < STOPPED_MM_S && now - t0 > 0.2) || now - t0 > MAX_COAST_SEC) {
                         PursuitMath.fieldToRobot(m.pose.x - cutX, m.pose.y - cutY, cutHeading, rb);
                         KodiConfig.fill(params);
-                        advice = GlideAdvice.advise(strafe() ? "glideDecelStrafe" : "glideDecelFwd", cutSpeed,
+                        advice = GlideAdvice.advise(strafe(run) ? "glideDecelStrafe" : "glideDecelFwd", cutSpeed,
                                 Math.abs(rb[axis]), predictedAlong,
-                                strafe() ? params.glideDecelStrafe : params.glideDecelFwd);
+                                strafe(run) ? params.glideDecelStrafe : params.glideDecelFwd);
                         run++;
                         phase = Phase.WAIT;
                     }
@@ -816,6 +869,12 @@ public abstract class KodiTuner extends LinearOpMode {
             }
         }
 
+
+        public void recordTurnOvershoot(Point pose, double turnDeg) {
+            if (pose == null || !pose.isFinite()) return;
+            double progress = MathUtil.angleDiffDeg(pose.theta, startTheta);
+            maxHeadingOvershoot = Math.max(maxHeadingOvershoot, Math.signum(turnDeg) * progress - Math.abs(turnDeg));
+        }
 
         public double getLengthMm() { return length; }
         public double getTurnDeg() { return turn; }
@@ -1027,8 +1086,9 @@ public abstract class KodiTuner extends LinearOpMode {
             if (Math.abs(other) > Math.abs(got) * 2) {
                 if (expected == 'y' && Math.abs(other) > 0) {
                     return new Result(false, "Pushing forward changed X (" + fmt(dx) + " mm) instead of Y. "
-                        + "Your localization has forward = X. For a Pinpoint, flip .pinpointForwardIsX(...) (it defaults to true, "
-                            + "so set false if the Pinpoint is mounted with its +X pointing right); for two dead wheels, swap the two encoders.");
+                        + "Your localization has forward = X. For a Pinpoint mounted with its +X pointing right, set "
+                            + ".forwardIsX(false) on pinpointConstants (default is true; if already false, remove it); "
+                            + "for two dead wheels, swap the two encoders.");
                 }
                 return new Result(false, "Sliding right changed " + otherAxis + " instead of " + gotAxis
                         + " (" + fmt(dx) + ", " + fmt(dy) + "). The axes are swapped: check the pod ports/offsets.");

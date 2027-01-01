@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * MOD LOG
  * - 2026-12-28 | 30f90b0 | test | snap/printTelemetry (L218-L235): snap tiny error and power telemetry to 0.0, stop -0.0 prints.
  * - 2026-12-29 | pre-release | pre-release | Javadoc: use path controller naming.
+ * - 2027-01-01 | bughunt-fixes | test | PathRun/finish/kill: old run quit if not current, cancel only self.
  */
 
 /**
@@ -49,7 +50,7 @@ public class KodiPathing extends KodiPursuit {
     private final List<Point> queue = new ArrayList<>();
 
     private volatile ScheduledThreadPoolExecutor executor;
-    private ScheduledFuture<?> future;
+    private PathRun current;
     private final Object runLock = new Object();
     private volatile boolean running = false;
     private volatile boolean kill = false;
@@ -142,7 +143,9 @@ public class KodiPathing extends KodiPursuit {
             lastError = "";
             controller.reset();
             running = true;
-            future = executor().scheduleWithFixedDelay(new PathRun(path), 0, LOOP_PERIOD_MS, TimeUnit.MILLISECONDS);
+            PathRun run = new PathRun(path);
+            current = run;
+            run.future = executor().scheduleWithFixedDelay(run, 0, LOOP_PERIOD_MS, TimeUnit.MILLISECONDS);
         }
     }
 
@@ -155,6 +158,7 @@ public class KodiPathing extends KodiPursuit {
         private final List<Point> path;
         private final long deadlineNs = System.nanoTime() + LOCALIZATION_WAIT_MS * 1_000_000L;
         private boolean started = false;
+        private ScheduledFuture<?> future;
 
         PathRun(List<Point> path) {
             this.path = path;
@@ -163,7 +167,7 @@ public class KodiPathing extends KodiPursuit {
         @Override
         public void run() {
             synchronized (runLock) {
-                if (!running) return;
+                if (!running || current != this) return;
                 try {
                     if (kill) {
                         finish();
@@ -202,17 +206,21 @@ public class KodiPathing extends KodiPursuit {
                 }
             }
         }
-    }
 
-    private void finish() {
-        try {
-            if (kill) controller.abort(PathStatus.KILLED);
-            drive.stop();
-        } catch (Throwable e) {
-            lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
-        } finally {
-            running = false;
-            if (future != null) future.cancel(false);
+        private void finish() {
+            if (current != this) {
+                future.cancel(false);
+                return;
+            }
+            try {
+                if (kill) controller.abort(PathStatus.KILLED);
+                drive.stop();
+            } catch (Throwable e) {
+                lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
+            } finally {
+                running = false;
+                future.cancel(false);
+            }
         }
     }
 
@@ -267,7 +275,7 @@ public class KodiPathing extends KodiPursuit {
                 lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
             } finally {
                 running = false;
-                if (future != null) future.cancel(false);
+                if (current != null) current.future.cancel(false);
             }
         }
     }

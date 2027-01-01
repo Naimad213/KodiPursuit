@@ -34,6 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * MOD LOG
  * - 2026-12-28 | 30f90b0 | test | driveFieldCentric/stickPower (L229-L239): add null-safe, clamped field-centric manual drive for TeleOp.
  * - 2026-12-29 | pre-release | pre-release | kodiPursuit field/accessor/Javadoc: standardize pursuit naming to kodiPursuit across class.
+ * - 2027-01-01 | bughunt-fixes | test | getProblems/printTelemetry: show subsystem errors, one line with count + last.
  */
 
 /**
@@ -152,10 +153,19 @@ public final class KodiRobot {
     }
 
     public List<String> getProblems() {
-        if (subsystemProblems.isEmpty()) return problems;
+        String errors = schedulerProblem();
+        if (subsystemProblems.isEmpty() && errors == null) return problems;
         List<String> all = new ArrayList<>(problems);
         all.addAll(subsystemProblems);
+        if (errors != null) all.add(errors);
         return all;
+    }
+
+    private String schedulerProblem() {
+        int count = scheduler.getErrorCount();
+        if (count == 0) return null;
+        Throwable last = scheduler.getLastError();
+        return "Subsystem errors: " + count + ", last " + last.getClass().getSimpleName() + ": " + last.getMessage();
     }
 
     public HardwareMap hardwareMap() {
@@ -274,8 +284,10 @@ public final class KodiRobot {
     }
 
     public void printTelemetry() {
+        String errors = schedulerProblem();
         if (!isOk()) {
             kodiPursuit.printTelemetry();
+            if (errors != null && telemetry != null) telemetry.addData("Problem", errors);
             return;
         }
         localization.printTelemetry(telemetry);
@@ -285,6 +297,7 @@ public final class KodiRobot {
         for (int i = 0; i < subsystemProblems.size(); i++) {
             telemetry.addData("Problem", subsystemProblems.get(i));
         }
+        if (errors != null) telemetry.addData("Problem", errors);
     }
 
     public void shutdown() {
