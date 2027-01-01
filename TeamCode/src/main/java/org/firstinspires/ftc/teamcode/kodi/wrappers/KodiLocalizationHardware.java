@@ -37,6 +37,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * - 2027-01-01 | bughunt-fixes | test | startOdometry task: sick tick still run preUpdate.
  * - 2027-01-01 | bughunt-fixes | test | updateLocalization: TICKS_PER_MM bad after first pose -> throw.
  * - 2027-01-01 | bughunt-fixes | test | printTelemetry: show reason before first pose.
+ * - 2027-01-01 | pre-release | pre-release | updateLocalization/getLastProblem/printTelemetry (L183, L333-L355): cache isStale, prefer lastProblem, fix TICKS_PER_MM msg.
  */
 
 /**
@@ -180,7 +181,7 @@ public class KodiLocalizationHardware implements KodiLocalization {
         } else if (imu != null) {
             double ticksPerMm = KodiConfig.TICKS_PER_MM;
             if (!(Double.isFinite(ticksPerMm) && ticksPerMm > 0)) {
-                lastProblem = "KodiConfig.TICKS_PER_MM is 0: set it in KodiVisualizer (goBILDA 4-bar pod 19.894)";
+                lastProblem = "KodiConfig.TICKS_PER_MM must be > 0: set it in KodiVisualizer (goBILDA 4-bar pod 19.894)";
                 if (ready) throw new IllegalStateException(lastProblem);
                 return;
             }
@@ -331,7 +332,9 @@ public class KodiLocalizationHardware implements KodiLocalization {
     }
 
     public String getLastProblem() {
-        return healthy && !kill && stale() ? "no new pose for over 250 ms" : lastProblem;
+        String problem = lastProblem;
+        if (!problem.isEmpty()) return problem;
+        return !kill && stale() ? "no new pose for over 250 ms" : "";
     }
 
     private static double snap(double v, int decimals) {
@@ -343,9 +346,14 @@ public class KodiLocalizationHardware implements KodiLocalization {
         MotionState m = motion;
         Point p = m.pose;
         String kind = pinpoint != null ? "Pinpoint" : (imu != null ? "2-wheel + IMU" : "NOT CONFIGURED");
+        boolean isStale = !kill && stale();
+        String problem = lastProblem;
         String fault = "";
-        if (!healthy || (!kill && stale())) fault = " - FAULT: " + getLastProblem();
-        else if (!ready && !lastProblem.isEmpty()) fault = " - " + lastProblem;
+        if (!healthy || isStale) {
+            fault = " - FAULT: " + (!problem.isEmpty() ? problem : (isStale ? "no new pose for over 250 ms" : ""));
+        } else if (!ready && !problem.isEmpty()) {
+            fault = " - " + problem;
+        }
         telemetry.addData("Localization", kind + (ready ? "" : " (waiting for first pose)") + fault);
         telemetry.addData("X (mm)", "%.1f", snap(p.x, 1));
         telemetry.addData("Y (mm)", "%.1f", snap(p.y, 1));

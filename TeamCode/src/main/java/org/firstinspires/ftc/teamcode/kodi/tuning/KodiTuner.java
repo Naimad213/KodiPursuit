@@ -26,6 +26,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.DoubleSupplier;
 
 /*
  * MOD LOG
@@ -46,6 +47,7 @@ import java.util.List;
  * - 2027-01-01 | bughunt-fixes | test | RESTART text: restart only if localization stay lost.
  * - 2027-01-01 | bughunt-fixes | test | ToleranceTest: new start only after return FINISHED, so hop no creep.
  * - 2027-01-01 | bughunt-fixes | test | SquareTest/PathMetrics: judge 90 turn overshoot (waypoint 4 on), say rBr.
+ * - 2027-01-01 | pre-release | pre-release | GlideTune (L582-L690): guard COAST health, show RESTART live only when unhealthy.
  */
 
 /**
@@ -588,13 +590,18 @@ public abstract class KodiTuner extends LinearOpMode {
 
         private enum Phase { WAIT, DRIVE, COAST }
 
+        private final DoubleSupplier clock;
         private final PursuitParams params = new PursuitParams();
         private final double[] rb = new double[2];
         private List<String> advice = new ArrayList<>();
         private Phase phase = Phase.WAIT;
-        private boolean prevA;
+        private boolean prevA, lostLocalization;
         private int run;
         private double t0, cutSpeed, predictedAlong, cutX, cutY, cutHeading;
+
+        GlideTune() { this(KodiPID::systemSeconds); }
+
+        GlideTune(DoubleSupplier clock) { this.clock = clock; }
 
         static boolean strafe(int run) { return run / 2 % 2 == 1; }
 
@@ -611,16 +618,25 @@ public abstract class KodiTuner extends LinearOpMode {
         @Override public void start(KodiRobot r) {
             phase = Phase.WAIT;
             prevA = true;
+            lostLocalization = false;
             run = 0;
             advice.clear();
             r.drive().stop();
+        }
+
+        private void onLocalizationLost(KodiRobot r) {
+            r.drive().stop();
+            advice = new ArrayList<>();
+            advice.add("Localization fault: " + r.localization().getLastProblem());
+            lostLocalization = true;
+            phase = Phase.WAIT;
         }
 
         @Override public boolean loop(KodiRobot r, Gamepad g, Telemetry t) {
             boolean a = g.a && !prevA;
             prevA = g.a;
             MotionState m = r.motion();
-            double now = KodiPID.systemSeconds();
+            double now = clock.getAsDouble();
             int axis = strafe(run) ? 0 : 1;
 
             switch (phase) {
@@ -629,6 +645,7 @@ public abstract class KodiTuner extends LinearOpMode {
                             + ". Clear the space, then press A.");
                     if (a) {
                         advice.clear();
+                        lostLocalization = false;
                         phase = Phase.DRIVE;
                         t0 = now;
                     }
@@ -636,11 +653,7 @@ public abstract class KodiTuner extends LinearOpMode {
 
                 case DRIVE:
                     if (!r.localization().isHealthy()) {
-                        r.drive().stop();
-                        advice = new ArrayList<>();
-                        advice.add("Localization fault: " + r.localization().getLastProblem());
-                        advice.add(RESTART);
-                        phase = Phase.WAIT;
+                        onLocalizationLost(r);
                         break;
                     }
                     r.drive().driveRobotCentric(strafe(run) ? sign(run) * POWER : 0, strafe(run) ? 0 : sign(run) * POWER, 0);
@@ -660,6 +673,10 @@ public abstract class KodiTuner extends LinearOpMode {
                     break;
 
                 case COAST:
+                    if (!r.localization().isHealthy()) {
+                        onLocalizationLost(r);
+                        break;
+                    }
                     r.drive().stop();
                     t.addData("Coasting", "raw %.0f  filtered %.0f mm/s", Math.hypot(m.vx, m.vy), Math.hypot(m.fvx, m.fvy));
                     if ((m.speed() < STOPPED_MM_S && now - t0 > 0.2) || now - t0 > MAX_COAST_SEC) {
@@ -674,10 +691,15 @@ public abstract class KodiTuner extends LinearOpMode {
                     break;
             }
             for (String s : advice) t.addLine("-> " + s);
+            if (lostLocalization && !r.localization().isHealthy()) t.addLine(RESTART);
             return false;
         }
 
-        @Override public void stop(KodiRobot r) { r.drive().stop(); }
+        @Override public void stop(KodiRobot r) {
+            r.drive().stop();
+            lostLocalization = false;
+            phase = Phase.WAIT;
+        }
     }
 
     static final class SelfCheck extends TunerTest {

@@ -39,6 +39,7 @@ import java.util.List;
  * MOD LOG
  * - 2027-01-01 | repeatable-tests | test | TunerRunsTest: square same path each A, line farther end + turn first, tolerance new start, glide order, restart hint.
  * - 2027-01-01 | bughunt-fixes | test | TunerRunsTest: tolerance keep start after bad return, square 90 turn overshoot judged.
+ * - 2027-01-01 | pre-release | pre-release | TunerRunsTest: add GlideTune DRIVE/COAST localization loss and RESTART recovery tests.
  */
 
 /**
@@ -87,21 +88,42 @@ public class TunerRunsTest {
     private static final class StubLocalization extends KodiLocalizationHardware {
         MotionState current = MotionState.still(new Point(0, 0, 0));
         boolean healthy = true;
+        String problem = "no new pose for over 250 ms";
 
         @Override public boolean isHealthy() { return healthy; }
+
+        @Override public String getLastProblem() { return problem; }
 
         @Override public Point getLocAsPoint() { return current.pose; }
 
         @Override public MotionState getMotion() { return current; }
     }
 
+    private static final class RecordingDrive extends KodiMecanumDrive {
+        int drives;
+        int stops;
+
+        @Override public synchronized void driveRobotCentric(double x, double y, double r) {
+            drives++;
+        }
+
+        @Override public synchronized void stop() {
+            stops++;
+        }
+    }
+
     private static KodiRobot robotWith(KodiPursuit pursuit, KodiLocalizationHardware loc) throws Exception {
+        return robotWith(pursuit, null, loc);
+    }
+
+    private static KodiRobot robotWith(KodiPursuit pursuit, KodiMecanumDrive drive, KodiLocalizationHardware loc)
+            throws Exception {
         Constructor<KodiRobot> c = KodiRobot.class.getDeclaredConstructor(
                 KodiPursuit.class, KodiMecanumDrive.class, KodiLocalizationHardware.class,
                 LynxHubManager.class, PowerBudgeter.class, Telemetry.class,
                 HardwareMap.class, List.class);
         c.setAccessible(true);
-        return c.newInstance(pursuit, null, loc, null, new PowerBudgeter(), null, null, Collections.emptyList());
+        return c.newInstance(pursuit, drive, loc, null, new PowerBudgeter(), null, null, Collections.emptyList());
     }
 
     private static Telemetry recordingTelemetry(List<String> lines) {
@@ -231,6 +253,108 @@ public class TunerRunsTest {
             order.append(GlideTune.strafe(run) ? 'S' : 'F').append(GlideTune.sign(run) > 0 ? '+' : '-').append(' ');
         }
         assertEquals("F+ F- S+ S- F+ ", order.toString());
+    }
+
+    @Test
+    public void glideTuneLocalizationLossDuringDriveStopsAndClearsRestartOnRecovery() throws Exception {
+        double[] now = {0.0};
+        StubLocalization loc = new StubLocalization();
+        loc.problem = "Pinpoint status: FAULT_BAD_READ";
+        RecordingDrive drive = new RecordingDrive();
+        KodiRobot robot = robotWith(kodiPursuit, drive, loc);
+        List<String> lines = new ArrayList<>();
+        Telemetry tel = recordingTelemetry(lines);
+        GlideTune glide = new GlideTune(() -> now[0]);
+        Gamepad gp = new Gamepad();
+
+        glide.start(robot);
+        glide.loop(robot, gp, tel);
+        gp.a = true;
+        glide.loop(robot, gp, tel);
+        gp.a = false;
+
+        loc.healthy = false;
+        drive.stops = 0;
+        lines.clear();
+        now[0] = 0.2;
+        glide.loop(robot, gp, tel);
+        assertTrue("drive must stop on DRIVE fault", drive.stops > 0);
+        assertTrue("expected fault line: " + lines,
+                lines.stream().anyMatch(l -> l.contains("Localization fault: Pinpoint status: FAULT_BAD_READ")));
+        assertTrue("expected RESTART while unhealthy: " + lines,
+                lines.stream().anyMatch(l -> l.contains("restart the OpMode")));
+        assertFalse("must not print glide advice on DRIVE fault: " + lines,
+                lines.stream().anyMatch(l -> l.contains("glideDecel")));
+
+        lines.clear();
+        glide.loop(robot, gp, tel);
+        assertTrue("run must not advance after DRIVE fault: " + lines,
+                lines.stream().anyMatch(l -> l.contains("Next run: forward (+)")));
+        assertTrue("RESTART must remain while unhealthy: " + lines,
+                lines.stream().anyMatch(l -> l.contains("restart the OpMode")));
+
+        loc.healthy = true;
+        lines.clear();
+        glide.loop(robot, gp, tel);
+        assertFalse("RESTART must clear when localization recovers: " + lines,
+                lines.stream().anyMatch(l -> l.contains("restart the OpMode")));
+        assertTrue("run must stay at forward (+): " + lines,
+                lines.stream().anyMatch(l -> l.contains("Next run: forward (+)")));
+    }
+
+    @Test
+    public void glideTuneLocalizationLossDuringCoastDoesNotAdviseOrAdvanceRun() throws Exception {
+        double[] now = {0.0};
+        StubLocalization loc = new StubLocalization();
+        loc.problem = "no new pose for over 250 ms";
+        RecordingDrive drive = new RecordingDrive();
+        KodiRobot robot = robotWith(kodiPursuit, drive, loc);
+        List<String> lines = new ArrayList<>();
+        Telemetry tel = recordingTelemetry(lines);
+        GlideTune glide = new GlideTune(() -> now[0]);
+        Gamepad gp = new Gamepad();
+
+        glide.start(robot);
+        glide.loop(robot, gp, tel);
+        gp.a = true;
+        glide.loop(robot, gp, tel);
+        gp.a = false;
+
+        now[0] = 0.65;
+        loc.current = new MotionState(new Point(0, 300, 0), 0, 500, 0, 0, 500, new Point(0, 360, 0));
+        glide.loop(robot, gp, tel);
+
+        now[0] = 1.0;
+        loc.current = MotionState.still(new Point(0, 300, 0));
+        loc.healthy = false;
+        drive.stops = 0;
+        lines.clear();
+        glide.loop(robot, gp, tel);
+        assertTrue("drive must stop on COAST fault", drive.stops > 0);
+        assertTrue("expected fault line: " + lines,
+                lines.stream().anyMatch(l -> l.contains("Localization fault: no new pose for over 250 ms")));
+        assertTrue("expected RESTART while unhealthy: " + lines,
+                lines.stream().anyMatch(l -> l.contains("restart the OpMode")));
+        assertFalse("must not compute bogus glide advice on COAST fault: " + lines,
+                lines.stream().anyMatch(l -> l.contains("glideDecel")));
+
+        lines.clear();
+        glide.loop(robot, gp, tel);
+        assertTrue("run must not advance after COAST fault: " + lines,
+                lines.stream().anyMatch(l -> l.contains("Next run: forward (+)")));
+
+        loc.healthy = true;
+        lines.clear();
+        glide.loop(robot, gp, tel);
+        assertFalse("RESTART must clear when localization recovers: " + lines,
+                lines.stream().anyMatch(l -> l.contains("restart the OpMode")));
+
+        glide.start(robot);
+        loc.healthy = false;
+        lines.clear();
+        glide.loop(robot, gp, tel);
+        assertFalse("start() must reset lostLocalization flag: " + lines,
+                lines.stream().anyMatch(l -> l.contains("restart the OpMode")));
     }
 
     private String hop(ToleranceTest test, KodiRobot robot, double x, double y, PathStatus status) {

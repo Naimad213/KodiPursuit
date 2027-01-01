@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.kodi.utils.PathStatus;
  * MOD LOG
  * - 2026-12-29 | pre-release | pre-release | runOpMode: use bot.kodiPursuit.
  * - 2027-01-01 | bughunt-fixes | test | runOpMode: drive not FINISHED -> stop intake, end auto.
+ * - 2027-01-01 | pre-release | pre-release | runOpMode (L49-L83): re-check NOT_TUNED inside finished() to fix TOCTOU race.
  */
 
 /**
@@ -50,13 +51,15 @@ public class AutoTemplate extends LinearOpMode {
                     case GO_TO_PICKUP:
                         if (bot.near(600, 600, 150)) bot.intake.collect();
                         if (bot.kodiPursuit.finished()) {
-                            if (bot.kodiPursuit.status() == PathStatus.FINISHED) {
-                                timer.reset();
-                                step = Step.WAIT_FOR_PIECE;
-                            } else {
+                            PathStatus st = bot.kodiPursuit.status();
+                            if (st == PathStatus.NOT_TUNED) break;
+                            if (st != PathStatus.FINISHED) {
                                 bot.intake.stop();
                                 step = Step.DONE;
+                                break;
                             }
+                            timer.reset();
+                            step = Step.WAIT_FOR_PIECE;
                         }
                         break;
 
@@ -70,14 +73,16 @@ public class AutoTemplate extends LinearOpMode {
 
                     case GO_TO_SCORE:
                         if (bot.kodiPursuit.finished()) {
-                            if (bot.kodiPursuit.status() == PathStatus.FINISHED) {
-                                bot.intake.eject();
-                                timer.reset();
-                                step = Step.RELEASE;
-                            } else {
+                            PathStatus st = bot.kodiPursuit.status();
+                            if (st == PathStatus.NOT_TUNED) break;
+                            if (st != PathStatus.FINISHED) {
                                 bot.intake.stop();
                                 step = Step.DONE;
+                                break;
                             }
+                            bot.intake.eject();
+                            timer.reset();
+                            step = Step.RELEASE;
                         }
                         break;
 

@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * - 2026-12-28 | 30f90b0 | test | driveFieldCentric/stickPower (L229-L239): add null-safe, clamped field-centric manual drive for TeleOp.
  * - 2026-12-29 | pre-release | pre-release | kodiPursuit field/accessor/Javadoc: standardize pursuit naming to kodiPursuit across class.
  * - 2027-01-01 | bughunt-fixes | test | getProblems/printTelemetry: show subsystem errors, one line with count + last.
+ * - 2027-01-01 | pre-release | pre-release | schedulerProblem/initLoop/printTelemetry (L147-L278): null-check lastError, dedupe initLoop Problem lines.
  */
 
 /**
@@ -165,7 +166,9 @@ public final class KodiRobot {
         int count = scheduler.getErrorCount();
         if (count == 0) return null;
         Throwable last = scheduler.getLastError();
-        return "Subsystem errors: " + count + ", last " + last.getClass().getSimpleName() + ": " + last.getMessage();
+        String type = last != null ? last.getClass().getSimpleName() : "unknown";
+        String msg = last != null ? ": " + last.getMessage() : "";
+        return "Subsystem errors: " + count + ", last " + type + msg;
     }
 
     public HardwareMap hardwareMap() {
@@ -209,7 +212,7 @@ public final class KodiRobot {
 
     public void initLoop() {
         if (!compactTelemetry.beginTick()) return;
-        printTelemetry();
+        printTelemetry(false);
         KodiConfig.fill(tuning);
         if (!tuning.missing().isEmpty()) {
             compactTelemetry.addData("NOT TUNED", "set " + tuning.missing() + " above 0 (KodiVisualizer)");
@@ -284,7 +287,11 @@ public final class KodiRobot {
     }
 
     public void printTelemetry() {
-        String errors = schedulerProblem();
+        printTelemetry(true);
+    }
+
+    private void printTelemetry(boolean includeProblems) {
+        String errors = includeProblems ? schedulerProblem() : null;
         if (!isOk()) {
             kodiPursuit.printTelemetry();
             if (errors != null && telemetry != null) telemetry.addData("Problem", errors);
@@ -294,10 +301,12 @@ public final class KodiRobot {
         kodiPursuit.printTelemetry();
         telemetry.addData("Battery", "%.2f V%s", batteryVoltage(),
                 budgeter.isLoadShedActive() ? " (LOAD SHED)" : "");
-        for (int i = 0; i < subsystemProblems.size(); i++) {
-            telemetry.addData("Problem", subsystemProblems.get(i));
+        if (includeProblems) {
+            for (int i = 0; i < subsystemProblems.size(); i++) {
+                telemetry.addData("Problem", subsystemProblems.get(i));
+            }
+            if (errors != null) telemetry.addData("Problem", errors);
         }
-        if (errors != null) telemetry.addData("Problem", errors);
     }
 
     public void shutdown() {

@@ -5,6 +5,11 @@ import java.util.Arrays;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 
+/*
+ * MOD LOG
+ * - 2027-01-01 | pre-release | pre-release | lastError/errorCount/reset (L28-L35, L125-L130): make error fields volatile for cross-thread reads.
+ */
+
 /**
  * Runs the robot's {@link Subsystem}s from one loop, deterministically and without allocating during a tick. Call
  * {@link #tick(double)} (or {@link #update()}, which measures dt itself) once per OpMode loop, from the OpMode thread
@@ -26,8 +31,8 @@ public final class Scheduler {
     private DoubleConsumer powerBudgetHook;
     private double lastTime = Double.NaN;
     private long tickCount;
-    private Throwable lastError;
-    private int errorCount;
+    private volatile Throwable lastError;
+    private volatile int errorCount;
 
     public Scheduler() {
         this(() -> System.nanoTime() * 1e-9);
@@ -125,8 +130,8 @@ public final class Scheduler {
         subsystemCount = 0;
         tickCount = 0L;
         lastTime = Double.NaN;
-        lastError = null;
         errorCount = 0;
+        lastError = null;
         bulkCacheHook = null;
         powerBudgetHook = null;
     }

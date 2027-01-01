@@ -4,8 +4,8 @@
 
 <br/>
 
-[![JitPack](https://img.shields.io/badge/KodiPursuit-2.3.0-D94194?style=for-the-badge&logo=gradle&logoColor=white)](https://jitpack.io/#Naimad213/KodiPursuit)
-[![KodiVisualizer](https://img.shields.io/badge/KodiVisualizer-2.1.0-B3FA3C?style=for-the-badge&labelColor=18151d)](https://github.com/Naimad213/KodiVisualiser)
+[![JitPack](https://img.shields.io/badge/KodiPursuit-2.3.1-D94194?style=for-the-badge&logo=gradle&logoColor=white)](https://jitpack.io/#Naimad213/KodiPursuit)
+[![KodiVisualizer](https://img.shields.io/badge/KodiVisualizer-2.1.1-B3FA3C?style=for-the-badge&labelColor=18151d)](https://github.com/Naimad213/KodiVisualiser)
 [![FTC SDK](https://img.shields.io/badge/FTC_SDK-12.0.0-26212b?style=for-the-badge)](https://github.com/FIRST-Tech-Challenge/FtcRobotController)
 [![Java](https://img.shields.io/badge/Java-8-26212b?style=for-the-badge)](https://adoptium.net/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-26212b?style=for-the-badge)](LICENSE)
@@ -61,8 +61,8 @@ repositories {
     maven { url 'https://naimad213.github.io/KodiVisualiser/maven' }
 }
 dependencies {
-    implementation 'com.github.Naimad213:KodiPursuit:2.3.0'
-    implementation 'io.github.naimad213:kodivisualizer:2.1.0'
+    implementation 'com.github.Naimad213:KodiPursuit:2.3.1'
+    implementation 'io.github.naimad213:kodivisualizer:2.1.1'
 }
 ```
 
@@ -183,7 +183,7 @@ START + A also binds a gamepad, so bind your gamepads during init, before pressi
 | Test | What you do | What it settles |
 |---|---|---|
 | 1. Motor directions | Hold Y / B / X / A for each wheel (with no button held the sticks drive the robot); telemetry shows each drive motor's power and current in amps | Which motors need `reversed = true` in `DriveConstants`. Every wheel must spin forward. |
-| 2. Localization check | Push the robot forward, right and turn it by hand, press A after each | Whether X, Y and heading go the right way. It names the fix: `.forwardIsX(true)`, `.encoderDirections(...)` or the hub orientation. |
+| 2. Localization check | Push the robot forward, right and turn it by hand, press A after each | Whether X, Y and heading go the right way. It names the fix: `.forwardIsX(false)`, `.encoderDirections(...)` or the hub orientation. |
 | 3. Forward speed | The first A fixes a 1000 mm line from where the robot is, going the way the robot faced at Init; each A drives to the end of that line farther from the robot | `vV` (max power), `vA` (acceleration), `vBr` (brake distance, mm) |
 | 4. Strafe speed | Same, with a line going to the right of that direction | `hV`, `hA`, `hBr` |
 | 5. Heading | A turns 90 degrees in place: left the first time, right the next, and so on | `rV`, `rA`, `rBr` (brake distance in degrees) |
@@ -515,13 +515,15 @@ public void runOpMode() {
                 case GO_TO_PICKUP:
                     if (bot.near(600, 600, 150)) bot.intake.collect();
                     if (bot.kodiPursuit.finished()) {
-                        if (bot.kodiPursuit.status() == PathStatus.FINISHED) {
-                            timer.reset();
-                            step = Step.WAIT_FOR_PIECE;
-                        } else {
+                        PathStatus st = bot.kodiPursuit.status();
+                        if (st == PathStatus.NOT_TUNED) break;
+                        if (st != PathStatus.FINISHED) {
                             bot.intake.stop();
                             step = Step.DONE;
+                            break;
                         }
+                        timer.reset();
+                        step = Step.WAIT_FOR_PIECE;
                     }
                     break;
 
@@ -535,14 +537,16 @@ public void runOpMode() {
 
                 case GO_TO_SCORE:
                     if (bot.kodiPursuit.finished()) {
-                        if (bot.kodiPursuit.status() == PathStatus.FINISHED) {
-                            bot.intake.eject();
-                            timer.reset();
-                            step = Step.RELEASE;
-                        } else {
+                        PathStatus st = bot.kodiPursuit.status();
+                        if (st == PathStatus.NOT_TUNED) break;
+                        if (st != PathStatus.FINISHED) {
                             bot.intake.stop();
                             step = Step.DONE;
+                            break;
                         }
+                        bot.intake.eject();
+                        timer.reset();
+                        step = Step.RELEASE;
                     }
                     break;
 

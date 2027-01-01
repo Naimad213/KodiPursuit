@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * - 2026-12-28 | 30f90b0 | test | snap/printTelemetry (L218-L235): snap tiny error and power telemetry to 0.0, stop -0.0 prints.
  * - 2026-12-29 | pre-release | pre-release | Javadoc: use path controller naming.
  * - 2027-01-01 | bughunt-fixes | test | PathRun/finish/kill: old run quit if not current, cancel only self.
+ * - 2027-01-01 | pre-release | pre-release | PathRun.finish/kill (L212, L222, L278): guard null future before cancel(false).
  */
 
 /**
@@ -209,7 +210,7 @@ public class KodiPathing extends KodiPursuit {
 
         private void finish() {
             if (current != this) {
-                future.cancel(false);
+                if (future != null) future.cancel(false);
                 return;
             }
             try {
@@ -219,7 +220,7 @@ public class KodiPathing extends KodiPursuit {
                 lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
             } finally {
                 running = false;
-                future.cancel(false);
+                if (future != null) future.cancel(false);
             }
         }
     }
@@ -275,7 +276,7 @@ public class KodiPathing extends KodiPursuit {
                 lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
             } finally {
                 running = false;
-                if (current != null) current.future.cancel(false);
+                if (current != null && current.future != null) current.future.cancel(false);
             }
         }
     }
